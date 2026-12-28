@@ -24,3 +24,33 @@ c.settle();assert.equal(c.get(14,1).p,1);assert.equal(c.get(14,2).p,0)
 for(let i=0;i<10;i++)c.step()
 assert.equal(c.get(1,0).p,0)
 console.log('PASS: serialization, validation, truth tables, delay, clock, comparator, vias, isolation, signal falloff and button duration')
+assert.equal(Circuit.decode('r1.3302011').get(3,3).p,15)
+for(const bad of ['r2.000b011100e010','r2.e00c011','r2.000a010'])assert.throws(()=>Circuit.decode(bad))
+for(let i=7;i<=9;i++){
+ const c=example(i)
+ for(let t=0;t<26;t++){
+  c.step()
+  assert.equal(Circuit.decode(c.encode()).encode(),c.encode())
+ }
+}
+c=example(7);const initial=c.snapshot();c.step()
+assert.equal(c.get(6,5).t,'head');assert.equal(c.get(7,3).t,'block')
+assert.equal(c.get(8,3).p,0);c.step();assert.equal(c.get(8,3).p,15)
+assert.equal(c.get(13,3).p,12);c.step();assert.equal(c.get(8,3).p,0)
+for(let i=0;i<4;i++)c.step()
+assert.equal(c.get(6,5).t,'slime');assert.equal(c.get(7,3),undefined)
+c.recover(initial);assert.equal(c.tick,0);c.step();assert.equal(initial.cells.get(6+15*5).t,'slime')
+c=example(8)
+for(const y of [3,7])c.get(2,y).on=1
+c.step()
+for(const y of [3,7])c.get(2,y).on=0
+c.step();assert.equal(c.get(6,3),undefined);assert.equal(c.get(6,7).t,'block')
+c=example(9);c.step();assert.equal(c.get(7,4).t,'honey');assert.equal(c.get(6,6).t,'slime')
+for(let n of [12,13]){
+ c=new Circuit();c.put(0,1,0,'lever',0,1,1);c.put(0,0,0,'piston')
+ for(let x=1;x<=n;x++)c.put(x,0,0,'block')
+ c.step()
+ assert.equal(c.get(0,0).blocked,n===13)
+ assert.equal(c.get(1,0).t,n===13?'block':'head')
+}
+console.log('PASS: legacy links, piston limit, adhesion, retraction, observer timing, rollback and head validation')

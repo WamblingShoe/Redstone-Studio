@@ -4,6 +4,18 @@
 
 Build a circuit, follow its pulses one tick at a time, then send someone a working copy in a link. Runs in English and Spanish, with no dependencies or accounts.
 
+## Mechanical lab
+
+[**Run the motion sensor**](https://wamblingshoe.github.io/Redstone-Studio/#r2.1507030250101035010104501010550c010640f010650f010660f010630e010670e010830d0109301010a301010b301010c301010d303010850d0109501010a501010b501010c501010d503010870d0109701010a701010b701010c701010d703010)
+
+A sticky piston slides a five-block carriage. Three observers see the incoming blocks and pulse the lamps. Select a lamp, enable **Break on change**, then rewind with the timeline. Use **Piston test** to compare pull and push, or **Slime & honey** to see how adjacent materials separate.
+
+- Drag the timeline to review the last 128 ticks. Comma goes back, period goes forward. Editing a past tick starts a new timeline branch.
+- An observer watches the cell on its eye side. A change to its contents, orientation, settings or power sends a one-tick pulse through the red output on the next sample.
+- Pistons accept power from the sides or rear. They move up to 12 connected blocks on one layer. Blocks, lamps, slime and honey move. Other components stay fixed. Only sticky pistons pull the nearest movable block and its attached group.
+- Slime and honey attach to ordinary payloads and to their own material. They push but do not stick to each other.
+- New links use r2. Existing r1 designs still open. Links save the current layout, including extended pistons, without recorded history.
+
 ## First experiment
 
 1. Choose **AND gate** and let the circuit settle for two ticks.
@@ -28,7 +40,7 @@ Use Interact to toggle a lever, press a button, change a repeater delay or clock
 
 The 15 × 11 × 3 board uses synchronous logic ticks. Sources drive adjacent dust at 15. Each subsequent conductor drops one level. A repeater restores power after 1–4 ticks. Inverters and comparators sample once per tick. Clock periods are 4, 8, 12 or 16 ticks. Lamps are passive indicators. Timing and history restart on import and undo.
 
-This is an independent teaching tool with original graphics. It does not emulate Minecraft block updates, piston mechanics, repeater locking, torch burnout or quasi-connectivity. Vias, clocks and directional inverters are abstractions. No schematic import or export. Not affiliated with Mojang or Microsoft.
+This is an independent teaching tool with original graphics. It does not emulate Minecraft block updates, vanilla piston timing, vertical piston motion, repeater locking, torch burnout or quasi-connectivity. Vias, clocks and directional inverters are abstractions. No schematic import or export. Not affiliated with Mojang or Microsoft.
 
 ## Development
 
