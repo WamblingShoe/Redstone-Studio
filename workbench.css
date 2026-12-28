@@ -133,3 +133,10 @@ header{padding-block:8px;background:#0d141e}
 #packFile{padding:10px;background:#0b1522;border:1px dashed #456774}
 .grid10 button:hover:enabled{background:#203b48;border-color:var(--teal)}
 @media(max-width:600px){#content>.fields9{display:grid;grid-template-columns:1fr 1fr}#content>.fields9>*{width:100%!important}#content>.fields9>:last-child{grid-column:1/-1}}
+
+#palette button{height:auto;min-height:62px;padding:5px 2px;gap:3px}
+#palette button span{flex:none;line-height:1.15;padding-bottom:1px}
+#palette canvas{height:30px;flex:none}
+#palette strong{line-height:30px}
+#packStatus~button{margin-right:8px}
+@media(max-width:780px){#palette button{min-width:78px;max-width:90px;min-height:56px}#palette canvas{height:24px}#palette strong{line-height:24px}}

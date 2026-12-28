@@ -63,6 +63,7 @@ function texture(id,face=4){
   if(dispenser(id)||id.endsWith('furnace')){rim(1,'#737883');rim(3,'#414450');rect(5,6,6,5,'#161b25');rect(6,5,4,1,'#151826');if(id==='dropper')rect(5,10,6,2,'#a4a8ae')}
   if(id==='note_block'||id==='jukebox'){rim(1,'#482631');rim(2,color);for(let x=3;x<14;x+=3)for(let y=3;y<14;y+=3)rect(x,y,2,2,'#432024')}
   if(id==='daylight_detector'){rim(0,'#714937');for(let x of [1,6,11])for(let y of [1,6,11])rect(x,y,4,4,'#f8eaca')}
+  if(id==='iron_door'){rect(0,0,16,16,'#afbbcc');rim(1,'#d1d7de');for(let x of [2,9])for(let y of [2,9]){rect(x,y,5,5,'#8894a8');rect(x+1,y+1,4,4,'#adb9cb')}}
   if(id==='cake'){rim(0,'#efca96');rect(0,0,16,8,'#fff2e4');for(let x of [1,6,12])rect(x,2+x%3,2,2,'#be3956')}
   if(/rail$/.test(id)){rim(0,'#322832');for(let y of [1,6,11])rect(0,y,16,3,'#af7647');for(let x of [2,11])rect(x,0,3,16,id==='powered_rail'?'#ffd558':'#c6c5cc')}
   if(/_terracotta$/.test(id))rim(0,'#692d2140')
@@ -228,9 +229,9 @@ function drawBlock(b,p=b.p){
   box(top(.19),[1,.38,1],k=>k===4?t:'wood')
   if(b.on)box(top(.39),[.7,.02,.7],'#58649a')
  }else if(chest(t)){
-  box(top(.34),[.89,.68,.89],t)
+  box(top(.34),[.89,.68,.89],k=>k===d?t:'barrel')
   if(b.on)box(vec(top(.84),opp(d),.33),axis(d,.89,.53,.2),t)
-  else box(top(.765),[.9,.19,.9],t)
+  else box(top(.765),[.9,.19,.9],'wood')
   box(vec(top(.58),d,.455),axis(d,.14,.21,.065),t==='trapped_chest'?'pin':'metal')
  }else if(dispenser(t)){
   box(p,[1,1,1],k=>k===d?t:'case')
@@ -239,8 +240,9 @@ function drawBlock(b,p=b.p){
   box(p,[1,1,1],t)
   if(b.played!==undefined&&world.tick-b.played<6)glow(top(1.15),'#81f1cd99',.65)
  }else if(rail(t)){
-  box(top(.025),[.97,.05,.97],'wood')
-  for(let side of [(d+1)%4,(d+3)%4])box(vec(top(.075),side,.29),axis(d,.11,.08,1),t==='rail'?'board':b.on?'pin':t==='powered_rail'?'pad':'metal')
+  for(const k of [-.36,0,.36])box(vec(top(.025),d,k),axis(d,.94,.05,.18),'wood')
+  for(let side of [(d+1)%4,(d+3)%4])box(vec(top(.075),side,.29),axis(d,.11,.08,1),t==='rail'?'board':b.on?'#ff643a':t==='powered_rail'?'pad':'metal')
+  if(t!=='rail')box(top(.065),axis(d,.25,.06,.36),b.on?'#ffaf58':'metal')
   if(b.on)glow(top(.09),'#ff4a4144',.66)
  }else if(door(t)){
   const dir=b.on?(d+1)%4:d
