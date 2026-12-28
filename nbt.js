@@ -191,10 +191,10 @@ function fromSchematic(data){
    for(const item of records){
     const id=items.indexOf(item.id?.replace(/^minecraft:/,''))
     const count=item.Count??item.count??1
-    if(id<0||item.components||item.tag||!Number.isInteger(count)||count<1||count>64||!Number.isInteger(item.Slot)||item.Slot<0||item.Slot>=capacity(t)/64||slots.has(item.Slot))throw Error(t+': '+String(item.id).slice(0,55))
+    if(id<0||item.components||item.tag||!Number.isInteger(count)||count<1||count>limitOf(id)||!Number.isInteger(item.Slot)||item.Slot<0||item.Slot>=capacity(t)/64||slots.has(item.Slot))throw Error(t+': '+String(item.id).slice(0,55))
     slots.add(item.Slot);total+=count;contents[item.Slot]=stack(id,count)
    }
-   n=level({t,count:total})
+   n=level({t,count:total,slots:contents})
   }
   if(wire(t))on=SIDES.every(i=>a[names[i]]==='none')
   let b=w.put(p,t,d,f,n,on)

@@ -16,22 +16,24 @@ const latest='26.4.1'
 const available=(v,t)=>releases.has(v)&&releases.get(v)>=({copper_bulb:4671,sulfur:4903,cinnabar:4903,snow_bricks:5141}[t]||3465)
 const container=t=>t==='barrel'||t==='hopper'
 const capacity=t=>t==='hopper'?320:1728
-// Stable inventory codes. Zero is empty. Only plain 64-stack items are supported.
-const items=['stone','iron_ingot','gold_ingot','diamond','redstone','cobblestone','stick','dirt','copper_ingot','emerald','coal','quartz','paper','bone','rotten_flesh','gunpowder']
+// Stable inventory codes. Zero is empty. The identifier stride stays at 64 for v8 saves.
+const items=['stone','iron_ingot','gold_ingot','diamond','redstone','cobblestone','stick','dirt','copper_ingot','emerald','coal','quartz','paper','bone','rotten_flesh','gunpowder','ender_pearl','snowball','bucket','minecart','water_bucket','honey_bottle','gold_nugget','iron_nugget','string','arrow','glass_bottle','blaze_rod']
+const limitOf=id=>[19,20].includes(id)?1:[16,17,18,21].includes(id)?16:64
 const itemId=s=>s?Math.floor((s-1)/64):-1
 const units=s=>s?(s-1)%64+1:0
 function stack(id,n){
- if(!Number.isInteger(id)||!items[id]||!Number.isInteger(n)||n<0||n>64)throw Error('stack')
+ if(!Number.isInteger(id)||!items[id]||!Number.isInteger(n)||n<0||n>limitOf(id))throw Error('stack')
  return n?id*64+n:0
 }
 const stoneSlots=(t,count)=>Array.from({length:capacity(t)/64},(_,i)=>Math.min(64,Math.max(0,count-i*64)))
 function inventory(b,slots){
- if(!container(b.t)||!Array.isArray(slots)||slots.length!==capacity(b.t)/64||!slots.every(s=>Number.isInteger(s)&&s>=0&&s<=items.length*64))throw Error('slots')
+ if(!container(b.t)||!Array.isArray(slots)||slots.length!==capacity(b.t)/64||!slots.every(s=>Number.isInteger(s)&&s>=0&&s<=items.length*64&&units(s)<=limitOf(itemId(s))))throw Error('slots')
  b.slots=slots.slice()
  b.count=slots.reduce((a,s)=>a+units(s),0)
  b.n=level(b)
 }
-const level=b=>b.count?1+Math.floor(14*b.count/capacity(b.t)):0
+const fullness=b=>b.slots?b.slots.reduce((sum,s)=>sum+units(s)*64/limitOf(itemId(s)),0):b.count
+const level=b=>b.count?1+Math.floor(14*fullness(b)/capacity(b.t)):0
 const analog=b=>container(b?.t)?level(b):b?.t==='copper_bulb'?+b.on*15:null
 const names=['east','south','west','north','up','down']
 function fresh(p,t,d=0,f=4,n=1,on=false){
@@ -261,9 +263,9 @@ class World{
    for(let i=0;i<a.slots.length;i++){
     const s=a.slots[i]
     if(!s)continue
-    const id=itemId(s),j=b.slots.findIndex(v=>!v||itemId(v)===id&&units(v)<64)
+    const id=itemId(s),j=b.slots.findIndex(v=>!v||itemId(v)===id&&units(v)<limitOf(id))
     if(j<0)continue
-    if(b.t==='hopper'&&!b.count&&b.ready<=this.tick)b.ready=this.tick+8
+    if(b.t==='hopper'&&!b.count&&b.ready<=this.tick)b.ready=this.tick+(b.checked===this.tick?7:8)
     a.slots[i]=stack(id,units(s)-1)
     b.slots[j]=stack(id,units(b.slots[j])+1)
     a.count--;b.count++;a.n=level(a);b.n=level(b)
@@ -272,7 +274,9 @@ class World{
    return false
   }
   for(const h of this.cells.values()){
-   if(h.t!=='hopper'||h.locked||h.ready>this.tick)continue
+   if(h.t!=='hopper')continue
+   h.checked=this.tick
+   if(h.locked||h.ready>this.tick)continue
    const pushed=move(h,this.near(h,h.d))
    const pulled=move(this.near(h,4),h)
    if(pushed||pulled)h.ready=this.tick+8
@@ -394,6 +398,19 @@ function sample(id,version=latest){
   put(-1,0,0,'barrel',0,4,12);put(0,0,0,'comparator',0,4,1,true)
   for(let x=1;x<=9;x++)dust(x,0,0)
   put(10,0,0,'redstone_lamp');put(0,0,1,'comparator',3);put(0,0,2,'barrel',0,4,5)
+ }else if(id===11){
+  for(const z of [-2,2]){
+   put(-3,0,z,'lever',0,2);put(-2,0,z,'stone');put(-1,0,z,'redstone_torch',0,0)
+  }
+  for(let z=-2;z<=2;z++)dust(0,0,z)
+  dust(1,0,0);put(2,0,0,'stone');put(3,0,0,'redstone_torch',0,0);put(4,0,0,'redstone_lamp')
+ }else if(id===12){
+  for(const [z,id] of [[-2,0],[0,16],[2,19]]){
+   const b=put(-2,0,z,'hopper',2,4,0)
+   inventory(b,[stack(id,1),0,0,0,0]);put(-1,0,z,'comparator')
+   for(let x=0;x<3;x++)dust(x,0,z)
+   put(3,0,z,'redstone_lamp')
+  }
  }else if(id===10){
   // Comparator threshold 3 unlocks the lower hopper via a wall torch.
   const source=put(0,4,0,'barrel',4,4,0)
@@ -421,4 +438,4 @@ function sample(id,version=latest){
  }
  w.settle();return w
 }
-if(typeof module!=='undefined')module.exports={stack,itemId,items,units,inventory,latest,releases,available,capacity,level,World,sample,key,vec,DIR,kinds,names,opp,thin,piston,diode,wire,torch,switcher,valid,solid}
+if(typeof module!=='undefined')module.exports={limitOf,fullness,stack,itemId,items,units,inventory,latest,releases,available,capacity,level,World,sample,key,vec,DIR,kinds,names,opp,thin,piston,diode,wire,torch,switcher,valid,solid}

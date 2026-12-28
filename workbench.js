@@ -64,7 +64,7 @@ function language(){
  $('version').title=tr('Versión de Java · cambia el inventario y los formatos de archivo','Java version · changes palette and file formats')
  document.documentElement.lang=es?'es':'en'
  const options=es?['Escalera de pulsos','Torre de antorchas','Elevador doble','Bloqueo de repetidor','Resta con barriles','Cuasiconectividad','Mundo vacío','Personalizado']:['Pulse staircase','Torch tower','Twin lift','Repeater lock','Barrel subtraction','Quasi-connectivity','Empty world','Custom']
- options.push(tr('Tolva con bloqueo','Locked hopper'),tr('Memoria de cobre','Copper memory'),tr('Clasificador de hierro','Iron sorter'))
+ options.push(tr('Tolva con bloqueo','Locked hopper'),tr('Memoria de cobre','Copper memory'),tr('Clasificador de hierro','Iron sorter'),tr('Puerta AND','AND gate'),tr('Pilas de 64, 16 y 1','Stack sizes 64, 16, 1'))
  const choices=options.map((n,i)=>new Option(n,String(i)))
  choices[7].disabled=true
  if(!available(world.version,'copper_bulb'))choices.splice(9,1)
@@ -121,6 +121,8 @@ function loadWorld(w,id=7,remember=false,reset=true){
  if(reset)fit()
  if(id===0){selected=[10,4,0];pins=[[10,4,0],[10,4,2],[10,4,4]]}
  if(id===8){w.tutorial=8;selected=[-3,0,0];pins=[[-3,0,0],[-2,0,0],[0,0,0]]}
+ if(id===11){selected=[4,0,0];pins=[[-3,0,-2],[-3,0,2],[4,0,0]]}
+ if(id===12){selected=[-2,0,2];pins=[-2,0,2].map(z=>[-1,0,z])}
  if(id===10){w.tutorial=10;selected=[0,2,0];pins=[[1,2,0],[1,0,0],[-1,1,0]]}
  if(id===9){w.tutorial=9;selected=[-2,0,0];pins=[[-2,0,0],[-1,0,0],[0,0,0]]}
  if(id===2)selected=[-4,0,0]
@@ -284,7 +286,7 @@ function diagnostics(){
   if(b.burn>world.tick)info.push(tr('Antorcha quemada','Burned out'))
   if(b.due)info.push('Δt '+(b.due-world.tick))
   if(b.strong||b.weak)info.push(b.strong?tr('Potencia fuerte','Strong power'):tr('Potencia débil','Weak power'))
-  if(container(t))info.push(tr('Objetos ','Items ')+b.count+' / '+capacity(t))
+  if(container(t))info.push(tr('Objetos ','Items ')+b.count+' · '+Math.round(100*fullness(b)/capacity(t))+'%')
   if(t==='hopper')info.push(b.locked?tr('Bloqueada','Locked'):b.ready>world.tick?'Δt '+(b.ready-world.tick):tr('Disponible','Ready'))
   if(t==='copper_bulb')info.push(b.on?tr('Encendida','Lit'):tr('Apagada','Unlit'),tr('Entrada ','Input ')+(b.high?15:0))
   if(t==='target')info.push(tr('Pulsa para simular una flecha','Click to simulate an arrow'))
@@ -429,8 +431,8 @@ $('rotate').onclick=()=>{let b=cur();if(!b||b.extended)return;before();b.d=nextD
 function quickStone(b){
  return b.slots.every((s,i)=>s===Math.max(0,Math.min(64,b.count-i*64)))
 }
-const itemNames=['Piedra','Lingote de hierro','Lingote de oro','Diamante','Redstone','Roca','Palo','Tierra','Lingote de cobre','Esmeralda','Carbón','Cuarzo','Papel','Hueso','Carne podrida','Pólvora']
-const itemColors=['#abb4c1','#edf5ff','#ffce46','#4ce4ea','#ff5144','#778398','#b88555','#895237','#f79c69','#50d996','#414959','#ffddcf','#fdf8e2','#f3ecd2','#af6b38','#687282']
+const itemNames=['Piedra','Lingote de hierro','Lingote de oro','Diamante','Redstone','Roca','Palo','Tierra','Lingote de cobre','Esmeralda','Carbón','Cuarzo','Papel','Hueso','Carne podrida','Pólvora','Perla de ender','Bola de nieve','Cubo','Vagoneta','Cubo con agua','Frasco de miel','Pepita de oro','Pepita de hierro','Hilo','Flecha','Frasco de cristal','Vara de blaze']
+const itemColors=['#abb4c1','#edf5ff','#ffce46','#4ce4ea','#ff5144','#778398','#b88555','#895237','#f79c69','#50d996','#414959','#ffddcf','#fdf8e2','#f3ecd2','#af6b38','#687282','#27b399','#ecffff','#b3c5cd','#7f8a95','#5891dd','#fea72d','#ffcd46','#bfc9df','#e8ebee','#b29977','#b1e6fd','#ffa540']
 const itemName=i=>es?itemNames[i]:items[i].replaceAll('_',' ')
 $('slots').onclick=()=>{
  const b=cur()
@@ -454,18 +456,18 @@ $('slots').onclick=()=>{
    return a
   }))
   const count=draft.reduce((sum,s)=>sum+units(s),0)
-  $('stat').textContent=tr('Ranura ','Slot ')+(at+1)+' · '+count+' / '+capacity(b.t)+tr(' objetos · Señal ',' items · Signal ')+level({t:b.t,count})+' / 15'
-  $('filter').hidden=b.t!=='hopper'||!draft[at]
+  $('stat').textContent=tr('Ranura ','Slot ')+(at+1)+' · '+count+' · '+Math.round(100*fullness({slots:draft})/capacity(b.t))+'%'+tr(' objetos · Señal ',' items · Signal ')+level({t:b.t,count,slots:draft})+' / 15'
+  $('filter').hidden=b.t!=='hopper'||!draft[at]||limitOf(itemId(draft[at]))!==64
  }
  function sync(){
-  kind.value=String(itemId(draft[at]));qty.value=units(draft[at])||1;qty.disabled=!draft[at];render()
+  kind.value=String(itemId(draft[at]));qty.max=limitOf(+kind.value);qty.value=units(draft[at])||1;qty.disabled=!draft[at];render()
  }
- kind.onchange=()=>{draft[at]=+kind.value<0?0:stack(+kind.value,units(draft[at])||1);sync()}
- qty.oninput=()=>{const n=Number(qty.value);if(Number.isInteger(n)&&n>=1&&n<=64&&draft[at]){draft[at]=stack(itemId(draft[at]),n);render()}}
+ kind.onchange=()=>{draft[at]=+kind.value<0?0:stack(+kind.value,Math.min(limitOf(+kind.value),units(draft[at])||1));sync()}
+ qty.oninput=()=>{const n=Number(qty.value);if(Number.isInteger(n)&&n>=1&&n<=+qty.max&&draft[at]){draft[at]=stack(itemId(draft[at]),n);render()}}
  qty.onchange=sync
  $('empty').onclick=()=>{draft[at]=0;sync()}
  $('filter').onclick=()=>{
-  const id=itemId(draft[at]);if(id<0||b.t!=='hopper')return
+  const id=itemId(draft[at]);if(id<0||limitOf(id)!==64||b.t!=='hopper')return
   draft.fill(stack(id===6?12:6,1));draft[0]=stack(id,41);at=0;sync()
  }
  $('apply').onclick=()=>{if(cur()!==b)return;before();inventory(b,draft);$('modal').close();commit()}
@@ -511,7 +513,7 @@ $('list').onclick=()=>{
 }
 $('export').onclick=()=>{
  playing=false;refresh()
- dialog(tr('Llevar a Java','Export to Java'),'<p>'+tr('Se exporta el montaje completo en su posición actual. No se guardan los ticks pendientes. Prueba primero en un mundo creativo de Java '+world.version+'.','Exports the whole current build without pending ticks. Test first in a Java '+world.version+' creative world.')+'</p><label><input type="checkbox" id="floor" checked> '+tr('Incluir base de piedra','Include stone foundation')+'</label><p>'+tr('Litematica: coloca el archivo en la carpeta schematics de tu instancia. Para bloques de estructuras usa .nbt. Se conservan las ranuras de los 16 objetos admitidos.','For Litematica, put the file in the instance schematics folder. Use .nbt for structure blocks. Slot positions are preserved for 16 supported items.')+'</p>')
+ dialog(tr('Llevar a Java','Export to Java'),'<p>'+tr('Se exporta el montaje completo en su posición actual. No se guardan los ticks pendientes. Prueba primero en un mundo creativo de Java '+world.version+'.','Exports the whole current build without pending ticks. Test first in a Java '+world.version+' creative world.')+'</p><label><input type="checkbox" id="floor" checked> '+tr('Incluir base de piedra','Include stone foundation')+'</label><p>'+tr('Litematica: coloca el archivo en la carpeta schematics de tu instancia. Para bloques de estructuras usa .nbt. Se conservan las ranuras de los 28 objetos admitidos.','For Litematica, put the file in the instance schematics folder. Use .nbt for structure blocks. Slot positions are preserved for 28 supported items.')+'</p>')
  for(const lite of [true,false]){
   const ext=lite?'litematic':'nbt'
   $('content').append(makeButton('↓ .'+ext,async()=>{
@@ -585,7 +587,7 @@ function init(){
    const raw=location.hash.slice(1)
    dialog('Aurora','<p>'+tr('Este enlace pertenece a la versión anterior. Los componentes virtuales no tienen equivalencia directa en Java. Descarga el diseño original.','This is a legacy circuit. Its virtual components cannot be translated directly to Java. Download the original design.')+'</p>')
    $('content').append(makeButton('↓ JSON',()=>json({circuit:raw},'aurora')))
-  }else if(demoKey!==null&&/^(?:[0-689]|10)$/.test(demoKey))id=+demoKey
+  }else if(demoKey!==null&&/^(?:[0-689]|1[0-2])$/.test(demoKey))id=+demoKey
   else if(readLocal(SLOT)){w=World.decode(readLocal(SLOT));id=7}
  }catch{msg=tr('Diseño no compatible','Unsupported design')}
  const requested=new URLSearchParams(location.search).get('java')

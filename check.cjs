@@ -123,6 +123,27 @@ for(const v of ['26.4.1','26.2','1.21.11','1.20.1']){
 const bad=JSON.parse(sample(10).encode());bad.blocks[0][11]=99999
 assert.throws(()=>World.decode(JSON.stringify(bad)))
 console.log('PASS: iron sorter, exact slot order, threshold and per-tick conservation in four profiles')
+{
+ const {limitOf}=require('./sim')
+ const demo=sample(12);advance(demo,4)
+ assert.deepEqual([-2,0,2].map(z=>demo.get([-1,0,z]).power),[1,1,3])
+ const b=demo.get([-2,0,0])
+ for(const id of [0,16,19]){
+  inventory(b,Array(5).fill(stack(id,limitOf(id))))
+  assert.equal(demo.signal(b),15)
+  assert.throws(()=>stack(id,limitOf(id)+1))
+ }
+ for(const reverse of [false,true]){
+  const chain=new World()
+  for(const x of reverse?[1,0]:[0,1])chain.put([x,0,0],'hopper',0,4,0)
+  const out=chain.put([2,0,0],'barrel',0,4,0)
+  inventory(chain.get([0,0,0]),[stack(19,1),stack(19,1),0,0,0])
+  advance(chain,reverse?7:8);assert.equal(out.count,0)
+  chain.step();assert.equal(out.count,1);advance(chain,10);assert.equal(out.count,2)
+  assert.equal(out.slots[1],stack(19,1))
+ }
+ console.log('PASS: 64/16/1 stack limits, weighted comparators, hopper chain order')
+}
 const fs=require('node:fs'),vm=require('node:vm')
 const env={TextEncoder,TextDecoder,console,assert,Blob,Response,CompressionStream,DecompressionStream}
 vm.runInNewContext(fs.readFileSync(__dirname+'/sim.js','utf8')+'\n'+fs.readFileSync(__dirname+'/nbt.js','utf8')+`
@@ -155,12 +176,12 @@ vm.runInNewContext(fs.readFileSync(__dirname+'/sim.js','utf8')+'\n'+fs.readFileS
  for(const v of releases.keys())for(const lite of [true,false]){
   const original=sample(10,v)
   const src=original.get([0,4,0])
-  inventory(src,[...items.map((_,i)=>stack(i,i+1)),...Array(10).fill(0),stack(1,64)])
+  inventory(src,[...items.slice(0,24).map((_,i)=>stack(i,Math.min(limitOf(i),i+1))),0,0,stack(1,64)])
   const restored=await loadNBT(await gzipNBT(original,lite,false))
   const slots=w=>[...w.cells.values()].filter(b=>b.slots).map(b=>b.slots.join()).sort().join('|')
   assert.equal(slots(restored),slots(original))
  }
- console.log('PASS: 8 mixed inventory round trips with empty slots and all 16 items')
+ console.log('PASS: 8 mixed inventory round trips with empty slots and mixed stack limits')
  console.log('PASS: 8 version-specific compressed inventory and block round trips')
  console.log('PASS: 12 gzip NBT and Litematic round trips incl. orientations, palette bit boundaries and barrel levels')
 })()
