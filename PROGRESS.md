@@ -8,6 +8,13 @@ Rama java-workbench. Puntos 478386d, efe1e19, b912837 y 8e29ac4. Los cambios pos
 
 - sim.js implementa los estados, señales y eventos discretos. voxel.js proyecta y selecciona caras. nbt.js serializa e importa un subconjunto. workbench.js controla la edición 3D, historial, archivos, traducciones y ejemplos.
 - Ejecutar node check.cjs y node ui-test.cjs en Redstone-Studio. Pasan pruebas internas de circuitos, caras, rebobinado, selección y doce recorridos gzip. Los escenarios están en sample(0)…sample(6).
-- Revisar Pages tras actualizar main. Probar en Chrome la escalera, los pistones verticales y las descargas. Al continuar, comprobar HEAD remoto antes de editar. Guardar avances en java-workbench y avanzar main sin forzar solo si ambas ramas contienen los cambios previos. La carpeta local puede no tener seguimiento de Git. Usar el conector de GitHub.
-- Próxima prioridad: comparar con Java 1.20.1 real la escalera, bloqueo, comparador, torre y pistón con alimentación diagonal. Guardar estado y tick esperado frente al observado. Validar ambos formatos con lectores independientes, después con juego y mod. No se ha verificado la equivalencia exacta. Ver README para limitaciones.
-- Tras las comparaciones: cola de notificaciones vecinales, prioridad de ticks, pistones en movimiento, inventarios y tolvas. Mantener el rechazo explícito de bloques no soportados.
+## Verificación del 28 de diciembre de 2026
+
+El código dcad907f01293172e86cf6fdbf26298ee130deef se publicó en main y java-workbench. GitHub Pages terminó correctamente en la ejecución 52305308567. En Chrome se vieron las señales cambiando en la escalera de 148 piezas, el elevador doble de 16 piezas y el diálogo de exportación. Las dos pruebas Node pasan. Un lector independiente en Python comparó la escalera exportada en ambos formatos, con base de piedra, 19 × 6 × 7, 281 posiciones ocupadas y 25 estados en la paleta. Falta comprobar la descarga y la carga en el juego y en Litematica.
+
+## Cómo retomar
+
+1. Comprobar el último commit de main y java-workbench en GitHub. Trabajar desde la versión remota actualizada. La carpeta local puede contener archivos antiguos de Aurora sin seguimiento. Ignorar engine.js, studio.js, style.css, test.js y workbench.html. Ejecutar node check.cjs y node ui-test.cjs.
+2. Comparar en un mundo creativo de Java 1.20.1 la escalera, bloqueo, comparador, torre y pistón con alimentación diagonal. Registrar el estado por tick frente al simulador. Ver README para los límites. Si no se dispone del juego, comenzar por las pruebas de notificaciones vecinales de cuasiconectividad y marcar la comparación como pendiente.
+3. Implementar la cola de notificaciones vecinales, prioridad de ticks, pistones en movimiento, inventarios y tolvas. Mantener el rechazo explícito de bloques no soportados.
+4. Guardar avances en java-workbench y actualizar main sin forzar solo si ambas ramas contienen los cambios previos. Actualizar este documento con resultados y siguiente prueba.
