@@ -16,11 +16,28 @@ const latest='26.4.1'
 const available=(v,t)=>releases.has(v)&&releases.get(v)>=({copper_bulb:4671,sulfur:4903,cinnabar:4903,snow_bricks:5141}[t]||3465)
 const container=t=>t==='barrel'||t==='hopper'
 const capacity=t=>t==='hopper'?320:1728
+// Stable inventory codes. Zero is empty. Only plain 64-stack items are supported.
+const items=['stone','iron_ingot','gold_ingot','diamond','redstone','cobblestone','stick','dirt','copper_ingot','emerald','coal','quartz','paper','bone','rotten_flesh','gunpowder']
+const itemId=s=>s?Math.floor((s-1)/64):-1
+const units=s=>s?(s-1)%64+1:0
+function stack(id,n){
+ if(!Number.isInteger(id)||!items[id]||!Number.isInteger(n)||n<0||n>64)throw Error('stack')
+ return n?id*64+n:0
+}
+const stoneSlots=(t,count)=>Array.from({length:capacity(t)/64},(_,i)=>Math.min(64,Math.max(0,count-i*64)))
+function inventory(b,slots){
+ if(!container(b.t)||!Array.isArray(slots)||slots.length!==capacity(b.t)/64||!slots.every(s=>Number.isInteger(s)&&s>=0&&s<=items.length*64))throw Error('slots')
+ b.slots=slots.slice()
+ b.count=slots.reduce((a,s)=>a+units(s),0)
+ b.n=level(b)
+}
 const level=b=>b.count?1+Math.floor(14*b.count/capacity(b.t)):0
 const analog=b=>container(b?.t)?level(b):b?.t==='copper_bulb'?+b.on*15:null
 const names=['east','south','west','north','up','down']
 function fresh(p,t,d=0,f=4,n=1,on=false){
- return {p,t,d,f,n,...(container(t)?{count:n?Math.max(1,Math.ceil((n-1)*capacity(t)/14)):0,ready:0}:{}),on:!!on,power:torch(t)||t==='redstone_block'?15:0,strong:0,weak:0,mask:0,due:0,lit:false,locked:false,seen:null,off:[],burn:0,busy:0,extended:false,blocked:false}
+ const b={p,t,d,f,n,...(container(t)?{count:n?Math.max(1,Math.ceil((n-1)*capacity(t)/14)):0,ready:0}:{}),on:!!on,power:torch(t)||t==='redstone_block'?15:0,strong:0,weak:0,mask:0,due:0,lit:false,locked:false,seen:null,off:[],burn:0,busy:0,extended:false,blocked:false}
+ if(container(t))inventory(b,stoneSlots(t,b.count))
+ return b
 }
 class World{
  constructor(version=latest){if(!releases.has(version))throw Error('version');this.version=version;this.cells=new Map();this.tick=0;this.serial=0;this.base=new Map();this.moved=[];this.drops=[]}
@@ -239,9 +256,18 @@ class World{
  transfer(){
   const move=(a,b)=>{
    if(!container(a?.t)||!container(b?.t)||!a.count||b.count>=capacity(b.t))return false
-   if(b.t==='hopper'&&!b.count&&b.ready<=this.tick)b.ready=this.tick+8
-   a.count--;b.count++;a.n=level(a);b.n=level(b)
-   return true
+   for(let i=0;i<a.slots.length;i++){
+    const s=a.slots[i]
+    if(!s)continue
+    const id=itemId(s),j=b.slots.findIndex(v=>!v||itemId(v)===id&&units(v)<64)
+    if(j<0)continue
+    if(b.t==='hopper'&&!b.count&&b.ready<=this.tick)b.ready=this.tick+8
+    a.slots[i]=stack(id,units(s)-1)
+    b.slots[j]=stack(id,units(b.slots[j])+1)
+    a.count--;b.count++;a.n=level(a);b.n=level(b)
+    return true
+   }
+   return false
   }
   for(const h of this.cells.values()){
    if(h.t!=='hopper'||h.locked||h.ready>this.tick)continue
@@ -285,20 +311,22 @@ class World{
   return Math.max(b.strong,b.weak,b.power)
  }
  encode(){
-  return JSON.stringify({format:'rs-java-1',version:this.version,waiting:[...this.cells.values()].filter(b=>b.waiting).map(b=>key(b.p)),blocks:[...this.cells.values()].filter(b=>b.t!=='piston_head').map(b=>[...b.p,kinds.indexOf(b.t),b.d,b.f,container(b.t)?level(b):b.n,+b.on,+b.extended,...(container(b.t)?[b.count,Math.max(0,b.ready-this.tick)]:b.t==='copper_bulb'?[+!!b.high]:[])])})
+  return JSON.stringify({format:'rs-java-1',version:this.version,waiting:[...this.cells.values()].filter(b=>b.waiting).map(b=>key(b.p)),blocks:[...this.cells.values()].filter(b=>b.t!=='piston_head').map(b=>[...b.p,kinds.indexOf(b.t),b.d,b.f,container(b.t)?level(b):b.n,+b.on,+b.extended,...(container(b.t)?[b.count,Math.max(0,b.ready-this.tick),...b.slots]:b.t==='copper_bulb'?[+!!b.high]:[])])})
  }
  static decode(raw){
   const obj=JSON.parse(raw),w=new World(obj?.version??'1.20.1')
   if(obj?.format!=='rs-java-1'||!Array.isArray(obj.blocks)||obj.blocks.length>24576)throw Error('format')
   for(let row of obj.blocks){
-   if(!Array.isArray(row)||![9,10,11].includes(row.length)||!row.every(Number.isInteger))throw Error('cell')
+   if(!Array.isArray(row)||![9,10,11,16,38].includes(row.length)||!row.every(Number.isInteger))throw Error('cell')
    const [x,y,z,i,d,f,n,on,ext]=row,t=kinds[i]
    if(!t||d<0||d>(diode(t)?3:5)||f<0||f>5||(!switcher(t)&&!torch(t)&&f!==4)||n<0||n>15||t==='repeater'&&(n<1||n>4)||![0,1].includes(on)||![0,1].includes(ext)||ext&&!piston(t))throw Error('state')
    const b=w.put([x,y,z],t,d,f,n,on)
    if(!b)throw Error('position')
-   if(row.length===11&&container(t)){
+   if(row.length>=11&&container(t)){
     if(row[9]<0||row[9]>capacity(t)||row[10]<0||row[10]>8)throw Error('inventory')
-    b.count=row[9];b.n=level(b);b.ready=row[10]
+    inventory(b,row.length===11?stoneSlots(t,row[9]):row.slice(11))
+    if(b.count!==row[9])throw Error('inventory count')
+    b.ready=row[10]
    }else if(row.length===10&&t==='copper_bulb'&&[0,1].includes(row[9]))b.high=!!row[9]
    else if(row.length!==9)throw Error('state')
    if(b.t==='stone_button'&&on)b.due=20
@@ -363,6 +391,19 @@ function sample(id,version=latest){
   put(-1,0,0,'barrel',0,4,12);put(0,0,0,'comparator',0,4,1,true)
   for(let x=1;x<=9;x++)dust(x,0,0)
   put(10,0,0,'redstone_lamp');put(0,0,1,'comparator',3);put(0,0,2,'barrel',0,4,5)
+ }else if(id===10){
+  // Comparator threshold 3 unlocks the lower hopper via a wall torch.
+  const source=put(0,4,0,'barrel',4,4,0)
+  inventory(source,[stack(1,8),stack(2,5),stack(1,4),stack(3,3),...Array(23).fill(0)])
+  put(0,3,0,'hopper',1,4,0);put(0,3,1,'barrel',4,4,0)
+  put(-1,3,0,'stone');put(-2,3,0,'lever',0,2,1,true)
+  const filter=put(0,2,0,'hopper',3,4,0)
+  inventory(filter,[stack(1,41),...Array(4).fill(stack(6,1))])
+  inventory(put(0,1,0,'hopper',2,4,0),[stack(1,1),0,0,0,0]);put(-1,1,0,'barrel',4,4,0)
+  put(1,1,0,'stone');put(1,2,0,'comparator')
+  for(let x of [2,3]){put(x,1,0,x===2?'glass':'white_wool');dust(x,2,0)}
+  put(4,0,0,'white_wool');dust(4,1,0)
+  put(3,0,0,'repeater',2);put(2,0,0,'stone');put(1,0,0,'redstone_torch',0,2)
  }else if(id===8){
   put(-2,1,0,'barrel',4,4,2)
   put(-2,0,0,'hopper',0,4,0);put(-1,0,0,'barrel',4,4,0)
@@ -377,4 +418,4 @@ function sample(id,version=latest){
  }
  w.settle();return w
 }
-if(typeof module!=='undefined')module.exports={latest,releases,available,capacity,level,World,sample,key,vec,DIR,kinds,names,opp,thin,piston,diode,wire,torch,switcher,valid,solid}
+if(typeof module!=='undefined')module.exports={stack,itemId,items,units,inventory,latest,releases,available,capacity,level,World,sample,key,vec,DIR,kinds,names,opp,thin,piston,diode,wire,torch,switcher,valid,solid}

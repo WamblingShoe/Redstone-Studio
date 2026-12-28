@@ -81,6 +81,31 @@ w.use(sw);advance(w,8*total);assert.equal(dst.count,total)
 assert.equal(src.count+h.count,0)
 assert.ok(!w.put([0,2,0],'hopper',4))
 console.log('PASS: migration, version guards, bulb memory, comparator, hopper locking, conservation and cooldown')
+const {items,stack,itemId,units,inventory}=require('./sim')
+function totals(w){
+ const sums=items.map(()=>0)
+ for(const b of w.cells.values())for(const s of b.slots||[])if(s)sums[itemId(s)]+=units(s)
+ return sums
+}
+for(const v of ['26.4.1','26.2','1.21.11','1.20.1']){
+ const demo=sample(10,v),initial=totals(demo)
+ advance(demo,12)
+ assert.equal(demo.get([1,2,0]).power,2)
+ demo.use(demo.get([-2,3,0]))
+ const signals=new Set()
+ for(let i=0;i<220;i++){
+  demo.step();signals.add(demo.get([1,2,0]).power)
+  assert.deepEqual(totals(demo),initial)
+ }
+ assert.ok(signals.has(3))
+ assert.deepEqual(demo.get([0,2,0]).slots,[105,385,385,385,385])
+ assert.equal(demo.get([-1,1,0]).slots[0],stack(1,12))
+ assert.deepEqual(demo.get([0,3,1]).slots.slice(0,2),[stack(2,5),stack(3,3)])
+ assert.equal(World.decode(demo.encode()).encode(),demo.encode())
+}
+const bad=JSON.parse(sample(10).encode());bad.blocks[0][11]=99999
+assert.throws(()=>World.decode(JSON.stringify(bad)))
+console.log('PASS: iron sorter, exact slot order, threshold and per-tick conservation in four profiles')
 const fs=require('node:fs'),vm=require('node:vm')
 const env={TextEncoder,TextDecoder,console,assert,Blob,Response,CompressionStream,DecompressionStream}
 vm.runInNewContext(fs.readFileSync(__dirname+'/sim.js','utf8')+'\n'+fs.readFileSync(__dirname+'/nbt.js','utf8')+`
@@ -110,6 +135,15 @@ vm.runInNewContext(fs.readFileSync(__dirname+'/sim.js','utf8')+'\n'+fs.readFileS
   assert.equal([...restored.cells.values()].find(b=>b.t==='hopper').ready,8)
   if(modern)assert.ok([...restored.cells.values()].find(b=>b.t==='copper_bulb').on)
  }
+ for(const v of releases.keys())for(const lite of [true,false]){
+  const original=sample(10,v)
+  const src=original.get([0,4,0])
+  inventory(src,[...items.map((_,i)=>stack(i,i+1)),...Array(10).fill(0),stack(1,64)])
+  const restored=await loadNBT(await gzipNBT(original,lite,false))
+  const slots=w=>[...w.cells.values()].filter(b=>b.slots).map(b=>b.slots.join()).sort().join('|')
+  assert.equal(slots(restored),slots(original))
+ }
+ console.log('PASS: 8 mixed inventory round trips with empty slots and all 16 items')
  console.log('PASS: 8 version-specific compressed inventory and block round trips')
  console.log('PASS: 12 gzip NBT and Litematic round trips incl. orientations, palette bit boundaries and barrel levels')
 })()

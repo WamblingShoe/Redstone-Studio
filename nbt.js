@@ -60,10 +60,11 @@ function entityData(w,b){
  if(b.t==='comparator')return {id:'minecraft:comparator',OutputSignal:b.power}
  if(!container(b.t))return null
  const Items=[]
- let count=b.count
- while(count>0){
-  Items.push({Slot:Uint8Array.of(Items.length),id:'minecraft:stone',...(w.version==='1.20.1'?{Count:Uint8Array.of(Math.min(64,count))}:{count:Math.min(64,count)})});count-=64
- }
+ b.slots.forEach((s,i)=>{
+  if(!s)return
+  const n=units(s)
+  Items.push({Slot:Uint8Array.of(i),id:'minecraft:'+items[itemId(s)],...(w.version==='1.20.1'?{Count:Uint8Array.of(n)}:{count:n})})
+ })
  return {id:'minecraft:'+b.t,Items,...(b.t==='hopper'?{TransferCooldown:Math.max(0,b.ready-w.tick)}:{})}
 }
 function packStates(index,paletteSize){
@@ -182,14 +183,16 @@ function fromSchematic(data){
   if(t==='comparator')on=a.mode==='subtract'
   if(t==='target')n=15
   if(t==='copper_bulb')on=a.lit==='true'
-  let total=0
+  let total=0,contents
   if(container(t)){
-   const items=tile?.Items||[],slots=new Set()
-   if(tile?.LootTable||!Array.isArray(items))throw Error('inventory')
-   for(const item of items){
+   const records=tile?.Items||[],slots=new Set()
+   contents=stoneSlots(t,0)
+   if(tile?.LootTable||!Array.isArray(records))throw Error('inventory')
+   for(const item of records){
+    const id=items.indexOf(item.id?.replace(/^minecraft:/,''))
     const count=item.Count??item.count??1
-    if(item.id!=='minecraft:stone'||item.components||item.tag||!Number.isInteger(count)||count<1||count>64||!Number.isInteger(item.Slot)||item.Slot<0||item.Slot>=capacity(t)/64||slots.has(item.Slot))throw Error(t+': plain stone only')
-    slots.add(item.Slot);total+=count
+    if(id<0||item.components||item.tag||!Number.isInteger(count)||count<1||count>64||!Number.isInteger(item.Slot)||item.Slot<0||item.Slot>=capacity(t)/64||slots.has(item.Slot))throw Error(t+': '+String(item.id).slice(0,55))
+    slots.add(item.Slot);total+=count;contents[item.Slot]=stack(id,count)
    }
    n=level({t,count:total})
   }
@@ -197,7 +200,7 @@ function fromSchematic(data){
   let b=w.put(p,t,d,f,n,on)
   if(!b)throw Error('position')
   if(container(t)){
-   b.count=total
+   inventory(b,contents)
    if(t==='hopper')b.ready=Math.max(0,Math.min(8,tile?.TransferCooldown||0))
   }
   if(t==='copper_bulb')b.high=a.powered==='true'

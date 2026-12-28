@@ -1,6 +1,6 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict')
 const noop=()=>{},ctx=new Proxy({createRadialGradient:()=>({addColorStop:noop})},{get:(o,k)=>o[k]||noop})
-function element(){return {getContext:()=>ctx,children:[],dataset:{},style:{},classList:{toggle:noop,remove:noop},getBoundingClientRect:()=>({width:980,height:700,left:0,top:0}),append(...a){this.children.push(...a)},replaceChildren(...a){this.children=a;this.lastChild=a.at(-1)},setPointerCapture:noop,click(){this.onclick?.()},set innerHTML(s){this.children=[]}}}
+function element(){return {setAttribute:noop,showModal(){this.open=true},close(){this.open=false},getContext:()=>ctx,children:[],dataset:{},style:{},classList:{toggle:noop,remove:noop},getBoundingClientRect:()=>({width:980,height:700,left:0,top:0}),append(...a){this.children.push(...a)},replaceChildren(...a){this.children=a;this.lastChild=a.at(-1)},setPointerCapture:noop,click(){this.onclick?.()},set innerHTML(s){this.children=[]}}}
 const els={}
 let env={assert,console,structuredClone,TextEncoder,URLSearchParams,Option:function(){},localStorage:{getItem:()=>null,setItem:noop},navigator:{language:'es'},document:{documentElement:{},getElementById:id=>els[id]??=element(),createElement:element},window:{},location:{hash:'',search:''},devicePixelRatio:1,requestAnimationFrame:noop,clearTimeout:noop,setTimeout:noop}
 vm.runInNewContext(['sim.js','nbt.js','voxel.js','workbench.js'].map(x=>fs.readFileSync(__dirname+'/'+x,'utf8')).join('\n;\n')+`
@@ -47,5 +47,16 @@ $('exact').onchange({target:{value:'125'}});assert.equal(cur().count,125)
 $('exact').onchange({target:{value:'1729'}});assert.equal(cur().count,125)
 loadWorld(sample(9),9);$('qcAction').click();tick();assert.ok(world.get([-1,0,0]).on)
 console.log('PASS: four palettes, blocked downgrade, hopper orientations')
+loadWorld(sample(10),10);scene();diagnostics()
+$('slots').click();assert.equal($('rack').children.length,5)
+$('kind').value='2';$('kind').onchange();$('filter').click()
+assert.equal(cur().slots[0],stack(1,41))
+$('apply').click();assert.equal(cur().slots[0],stack(2,41))
+assert.ok($('exact').hidden)
+selected=[0,4,0];$('slots').click();assert.equal($('rack').children.length,27)
+$('rack').children[26].click();$('kind').value='3';$('kind').onchange()
+$('qty').value='32';$('qty').oninput();$('apply').click()
+assert.equal(cur().slots[26],stack(3,32))
+console.log('PASS: slot editor, draft, filter preset and non-contiguous stacks')
 console.log('PASS: camera, placement on top and side faces, power through support, rollback, volume copy')
 `,env)

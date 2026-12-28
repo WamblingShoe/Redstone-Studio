@@ -59,3 +59,13 @@ dialog .line{display:flex;align-items:center;justify-content:space-between;gap:6
 @media(min-width:781px) and (max-width:990px){header{padding:7px;gap:4px}.brand{font-size:15px}.brand svg{width:24px}#demo{width:138px}header button,header select{font-size:12px;padding:7px}}
 @media(max-width:600px){#version{order:4;min-width:105px}#demo{min-width:105px;flex:1 1 105px}#share{order:0}}
 #exact{width:80px;margin-right:6px;cursor:text}#qcText{white-space:pre-line;font-variant-numeric:tabular-nums}
+
+#slots{width:100%;margin-bottom:7px;color:var(--teal)}
+#rack{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px}
+#rack button{margin:0;padding:0;position:relative;aspect-ratio:1;background:#0d1521;color:#657b93;font:12px monospace}
+#rack button.picked{border-color:var(--teal);background:#173439;box-shadow:0 0 0 1px var(--teal)}
+#rack i{position:absolute;inset:20% 24% 28% 20%;box-shadow:inset 3px 3px #ffffff38,inset -4px -4px #0004;border-radius:4px}
+#rack span{position:absolute;right:3px;bottom:1px;color:white;font:bold 13px monospace;text-shadow:1px 1px 3px #000}
+#fields{display:grid;grid-template-columns:1fr 74px auto;align-items:center;gap:6px;margin-bottom:12px}
+#fields select{width:100%}#stat{font-size:13px;color:var(--teal)}
+@media(max-width:780px){#slots{width:auto;margin:0}#rack{gap:2px}}
