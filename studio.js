@@ -21,8 +21,28 @@ function project(x,y,h=0){
  for(let i=0;i<view;i++)[a,b]=[-b,a]
  return [W/2+panX+(a-b)*S,H/2+panY+(a+b)*S*.53-h*S]
 }
-function pick(e){
+function pick(e,parts=tool===0||tool===10||e.button===2){
  let r=canvas.getBoundingClientRect(),a=(e.clientX-r.left-W/2-panX)/S,b=(e.clientY-r.top-H/2-panY)/(.53*S)
+ // Hit-test raised parts before intersecting the floor plane.
+ if(parts){
+  let hit=null,front=-Infinity
+  const mx=e.clientX-r.left,my=e.clientY-r.top
+  for(const c of board.cells.values()){
+   if(c.z!==layer||c.t==='dust')continue
+   const [cx,cy]=project(c.x,c.y)
+   let dx=Math.abs(mx-cx)/S,dy=(cy-my)/S
+   const height={lamp:.80,clock:.57,button:.38,via:.28}[c.t]||.16
+   let over=dx<.79&&dy>=-(.79-dx)*.53&&dy<=height+(.79-dx)*.53
+   if(c.t==='lever'){
+    const [tx,ty]=project(c.x+(c.on?.21:-.21),c.y,.81)
+    const u=Math.max(0,Math.min(1,(cy-my)/(cy-ty)))
+    over||=Math.abs(mx-cx-u*(tx-cx))<.29*S&&dy>=0&&my>=ty-.23*S
+   }
+   if(directed(c.t))over||=dx<.55&&dy>0&&dy<.74
+   if(over&&cy>front){front=cy;hit=[c.x,c.y,c.z]}
+  }
+  if(hit)return hit
+ }
  let x=(b+a)/2,y=(b-a)/2
  for(let i=0;i<view;i++)[x,y]=[y,-x]
  x=Math.round(x+7);y=Math.round(y+5)
@@ -148,7 +168,11 @@ function refresh(){
  inspect();draw()
 }
 const saveKey='redstone.v1'
-function save(){try{localStorage.setItem(saveKey,board.encode())}catch{}}
+try{const language=localStorage.getItem('rs.lang');if(language)es=language==='es'}catch{}
+function save(){
+ try{localStorage.setItem(saveKey,board.encode())}catch{}
+ if(location.hash)try{history.replaceState(null,'',location.pathname+location.search)}catch{}
+}
 function remember(){
  historyBack.push([board.encode(),layer,demo]);if(historyBack.length>80)historyBack.shift();future=[]
 }
@@ -221,7 +245,7 @@ function step(){board.step();inspect(true);draw()}
 $('step').onclick=()=>{playing=false;step();refresh()}
 for(let id of ['up','down'])$(id).onclick=()=>{layer+=id==='up'?1:-1;selected=null;signals=[];refresh()}
 $('examples').onchange=e=>{remember();let i=e.target.selectedIndex;load(example(i),i)}
-$('lang').onclick=()=>{es=!es;ui()}
+$('lang').onclick=()=>{es=!es;try{localStorage.setItem('rs.lang',es?'es':'en')}catch{}ui()}
 window.onkeydown=e=>{
  if($('modal').open||e.target.tagName==='SELECT')return
  let k=e.key.toLowerCase()
@@ -264,6 +288,7 @@ $('upload').onchange=async e=>{
  e.target.value=''
 }
 function start(){
+ dir=0;panX=panY=view=0;zoom=1;playing=true
  let code=location.hash.slice(1)
  if(!code)try{code=localStorage.getItem(saveKey)}catch{}
  try{board=Circuit.decode(code);demo=6}catch{board=example(0);if(code)toast(tr('Invalid circuit','Circuito no válido'))}
