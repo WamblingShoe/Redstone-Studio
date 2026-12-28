@@ -34,3 +34,20 @@ w=new World();w.put([0,0,0],'stone');let lever=w.put([0,1,0],'lever')
 let dust=w.put([1,0,0],'redstone_wire');w.use(lever);assert.equal(dust.power,15)
 w.remove([0,0,0]);w.prune();assert.equal(w.get([0,1,0]),undefined)
 console.log('PASS: sample round trips, clock, lamps, torch tower, slime/honey, observers, vertical pistons, locking, subtraction, QC input, 12-block limit, attenuation, support')
+
+const fs=require('node:fs'),vm=require('node:vm')
+const env={TextEncoder,TextDecoder,console,assert,Blob,Response,CompressionStream,DecompressionStream}
+vm.runInNewContext(fs.readFileSync(__dirname+'/sim.js','utf8')+'\n'+fs.readFileSync(__dirname+'/nbt.js','utf8')+`
+;(async()=>{
+ for(let i=0;i<6;i++)for(let lite of [true,false]){
+  const original=sample(i)
+  for(let j=0;j<7;j++)original.step()
+  const file=await gzipNBT(original,lite,false)
+  const restored=await loadNBT(file)
+  assert.equal(restored.cells.size,original.cells.size)
+  let catalog=w=>Array.from(w.cells.values()).map(b=>[b.t,switcher(b.t)&&b.f<4?b.f:b.d,b.f,b.n,b.on,b.extended].join('|')).sort().join(',')
+  assert.equal(catalog(restored),catalog(original))
+ }
+ console.log('PASS: 12 gzip NBT and Litematic round trips incl. orientations, palette bit boundaries and barrel levels')
+})()
+`,env).catch(e=>{console.error(e);process.exitCode=1})
