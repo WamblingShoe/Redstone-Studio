@@ -1,53 +1,45 @@
-# Redstone Studio
+# Redstone Studio · Java Workbench
 
-[**Open the workbench →**](https://wamblingshoe.github.io/Redstone-Studio/) · [Try a two-input OR gate](https://wamblingshoe.github.io/Redstone-Studio/#r1.330201143010105301010630101073010107401010370201047010105701010670101077010107601010750101085010109501010a501010b503010)
+[Open the 3D workbench](https://wamblingshoe.github.io/Redstone-Studio/) · [Pulse staircase](https://wamblingshoe.github.io/Redstone-Studio/?build=0) · [Piston lift](https://wamblingshoe.github.io/Redstone-Studio/?build=2) · [Progress](PROGRESS.md)
 
-Build a circuit, follow its pulses one tick at a time, then send someone a working copy in a link. Runs in English and Spanish, with no dependencies or accounts.
+A browser-based redstone prototyping tool targeting **Minecraft Java Edition 1.20.1**. Build by clicking block faces, inspect signals at game-tick resolution and transfer supported layouts using a structure or Litematica file. English and Spanish. No account, external assets or server needed.
 
-## Mechanical lab
+**Experimental simulation.** This is an independent approximation, not the Java Edition engine. Use a test world to verify timing-sensitive circuits. No affiliation with Mojang or Microsoft. All materials are original procedural drawings.
 
-[**Run the motion sensor**](https://wamblingshoe.github.io/Redstone-Studio/#r2.1507030250101035010104501010550c010640f010650f010660f010630e010670e010830d0109301010a301010b301010c301010d303010850d0109501010a501010b501010c501010d503010870d0109701010a701010b701010c701010d703010)
+## First build
 
-A sticky piston slides a five-block carriage. Three observers see the incoming blocks and pulse the lamps. Select a lamp, enable **Break on change**, then rewind with the timeline. Use **Piston test** to compare pull and push, or **Slime & honey** to see how adjacent materials separate.
+1. Choose **Empty world**. Click the stone ground to place a block. Click another face to attach a lever or a redstone torch. Aim repeaters, comparators, pistons and observers with R before placing. R denotes the output direction. Observer eyes look in the opposite direction.
+2. Select **Use** to toggle, change delay, switch comparator mode or simulate a target hit. Right-click removes a block. An unsupported attachment breaks.
+3. Drag to orbit, Shift-drag to pan and scroll to zoom. F frames the build. The height cutoff only changes visibility. The world spans X/Z −16…15, Y 0…23 above a fixed stone base.
+4. Pin three signals, use Watch to pause when a cell changes, or scrub the recent timeline. Space pauses. Comma and period step backward and forward. One redstone tick is two game ticks. History holds up to 128 ticks, fewer for large builds.
+5. Press S, pick two opposite corners of a box, then copy or cut. Choose the destination face, rotate or mirror and confirm. Occupied cells, missing supports and incomplete piston heads are rejected.
+6. Save a named project or export JSON before clearing browser data. Share embeds the build in the URL fragment. Treat the URL as a public copy. Clipboard, local saves and export contain layout and configuration, not scheduled events or complete simulation history.
 
-- Drag the timeline to review the last 128 ticks. Comma goes back, period goes forward. Editing a past tick starts a new timeline branch.
-- An observer watches the cell on its eye side. A change to its contents, orientation, settings or power sends a one-tick pulse through the red output on the next sample.
-- Pistons accept power from the sides or rear. They move up to 12 connected blocks on one layer. Blocks, lamps, slime and honey move. Other components stay fixed. Only sticky pistons pull the nearest movable block and its attached group.
-- Slime and honey attach to ordinary payloads and to their own material. They push but do not stick to each other.
-- New links use r2. Existing r1 designs still open. Links save the current layout, including extended pistons, without recorded history.
+## Transfer
 
-## First experiment
+- **.litematic** — gzip NBT, version 6, subversion 1, data version 3465. Put the file in the instance's schematics directory. Load as a schematic, check orientation and rebuild in creative first.
+- **.nbt** — gzip Java structure. Load in a creative test world with a structure block. Unspecified positions are omitted. Include the optional foundation when the circuit needs ground support.
+- **.json** — native design. Use this to retain the editor's exact positions and settings.
+- Import accepts a single region, positive or negative extents, within 32 × 24 × 32, supported block states only. The reader bounds input size and rejects unsupported block types. Imported coordinates are centered in X/Z and start at Y 0. No entity, arbitrary block entity or scheduled tick preservation. A barrel stores an equivalent level using stacks of stone. Only stone barrel inventories are accepted. Schematic placement alone may not restore contents.
+- A design at the 24-block height limit may become 25 blocks tall with a foundation. Disable the foundation for reimport. Retract pistons before exporting if you want to rebuild from rest.
 
-1. Choose **AND gate** and let the circuit settle for two ticks.
-2. Select **Interact** and click either lever. Watch the lamp turn off after two ticks.
-3. Enable **15** to reveal signal levels. Select a dust segment to trace the last 64 ticks.
-4. Choose **Share** to copy a self-contained URL. The fragment encodes components and switches, not the clock phase or pending pulses.
+## Current fidelity
 
-## Workbench
+| System | Implemented | Not guaranteed |
+| --- | --- | --- |
+| Power | Dust shapes, ramps, attenuation, support, strong and weak power, torches and burnout | All shape and update-order edge cases |
+| Timing | Repeater delay and side lock, comparators, lamps, buttons, observer pulses | Scheduled tick priorities, sub-tick interactions and instant circuits |
+| Mechanics | Six-axis pistons, sticky retraction, adhesion, 12-block limit, quasi-power input | Exact neighbor notifications, collisions between moving assemblies, zero-tick behavior and block events |
+| Other | Barrel signal abstraction, simulated arrow hits, static block materials | Hoppers, item transport, projectiles, chunks, fluids, mobs and unsupported blocks |
 
-| Control | Action |
-| --- | --- |
-| 0, 1–9, X | Interact, choose a component, erase |
-| R | Aim the next component |
-| Right-click, Shift + drag, wheel | Erase, pan, zoom |
-| Space, period | Pause or resume, single step |
-| Ctrl/Cmd + Z, Ctrl/Cmd + Y | Undo or redo layout changes |
-| File | Export JSON, import a circuit or save a PNG |
+The simulator recomputes power across a discrete grid. Quasi-connectivity is checked each step even when Java might require a separate neighbor update. Observer detection is sampled. Piston movement is discrete. Do not rely on this tool alone to validate storage systems, farms, flying machines or synchronization.
 
-Use Interact to toggle a lever, press a button, change a repeater delay or clock period, and switch comparator mode. Stack two vias at matching coordinates to link adjacent layers. The editor displays one layer at a time. Local edits save to this browser. Export a JSON file before loading a different design if you want to keep both.
+## Verification
 
-## Simulation model
+Run `node check.cjs` and `node ui-test.cjs` with Node 22+ for engine, file and input regression checks. Codec tests export and read back six designs through both formats. These are internal checks, not in-game certification. For reproducible parity reports include a native JSON, Java version, orientation, game tick and expected versus observed output.
 
-The 15 × 11 × 3 board uses synchronous logic ticks. Sources drive adjacent dust at 15. Each subsequent conductor drops one level. A repeater restores power after 1–4 ticks. Inverters and comparators sample once per tick. Clock periods are 4, 8, 12 or 16 ticks. Lamps are passive indicators. Timing and history restart on import and undo.
+Reference material: [Redstone mechanics](https://minecraft.wiki/w/Redstone_mechanics), [dust](https://minecraft.wiki/w/Redstone_Dust), [repeaters](https://minecraft.wiki/w/Redstone_Repeater), [quasi-connectivity](https://minecraft.wiki/w/Tutorial:Quasi-connectivity), [Litematic format](https://github.com/SmylerMC/litemapy/blob/master/docs/source/litematics.rst).
 
-This is an independent teaching tool with original graphics. It does not emulate Minecraft block updates, vanilla piston timing, vertical piston motion, repeater locking, torch burnout or quasi-connectivity. Vias, clocks and directional inverters are abstractions. No schematic import or export. Not affiliated with Mojang or Microsoft.
+## Legacy designs
 
-## Development
-
-Open `index.html` directly or serve this directory as a static site. Run `node test.js` to check the engine. No build step.
-
-- `engine.js` — discrete logic and validated circuit codec
-- `studio.js` — projection, rendering, editor and persistence
-- `style.css` — responsive layout
-
-When reporting a bug, include a circuit URL, the tick where the issue appears and what you expected to happen.
+[Archived Aurora source](https://github.com/WamblingShoe/Redstone-Studio/tree/archive/aurora-4.1) remains available. Download its ZIP, extract and open its index locally. Load the old JSON there. The Java editor keeps separate storage and exposes downloads of prior local saves under Projects. Old links offer a JSON download. Virtual vias, inverters and clock components have no automatic one-to-one translation.

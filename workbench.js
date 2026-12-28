@@ -334,3 +334,119 @@ $('back').onclick=()=>rewind(index-1)
 $('time').oninput=e=>rewind(+e.target.value)
 $('demo').onchange=e=>{const id=+e.target.value;loadWorld(sample(id),id,true)}
 $('lang').onclick=()=>{es=!es;storeLocal('rs.lang',es?'es':'en');language()}
+function download(blob,name){
+ const link=document.createElement('a'),url=URL.createObjectURL(blob)
+ link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),4000)
+}
+function json(obj,name){download(new Blob([typeof obj==='string'?obj:JSON.stringify(obj)],{type:'application/json'}),name+'.json')}
+function row(a,b){
+ const item=document.createElement('div');item.className='line'
+ for(let el of [a,b])if(typeof el==='string'){let span=document.createElement('span');span.textContent=el;item.append(span)}else item.append(el)
+ $('content').append(item)
+}
+$('help').onclick=()=>dialog(tr('Taller Java','Java workbench'),es?
+ '<p><b>Construcción</b> Elige una pieza y pulsa una cara para construir al lado. El suelo es de piedra en Y = −1. Pulsa R para cambiar la dirección de salida antes de colocar. Los ojos del observador miran en sentido contrario a su salida. Usa clic derecho o Quitar para romper.</p><p><b>Cámara</b> Arrastra para girar, Mayús + arrastrar para desplazar, rueda para acercar. El corte visual permite acceder a caras ocultas. La simulación sigue activa detrás del corte.</p><p><b>Pruebas</b> Con Usar, pulsa una palanca, botón o diana. Pulsa el polvo aislado para cambiar su forma. El repetidor cambia de retardo y el comparador de modo. Un tick de redstone son dos ticks de juego. Espacio pausa, coma retrocede y punto avanza. Las tres curvas muestran hasta 64 ticks. Vigilar detiene el tiempo si cambia la celda.</p><p><b>Copiar</b> Marca dos esquinas, copia y pulsa la cara de destino. Se pega desde la esquina de coordenadas mínimas. Gira o refleja antes de confirmar. El recuadro rojo indica colisión o falta de soporte.</p><p><b>Precisión</b> La referencia es Java 1.20.1. El motor aproxima el orden de actualizaciones, la cuasiconectividad, los pulsos breves y las interacciones entre pistones. No reproduce chunks, entidades, inventarios arbitrarios ni eventos pendientes al exportar. Verifica los tiempos críticos en un mundo de pruebas.</p>':
+ '<p><b>Build</b> Select a part and click a face. Stone floor at Y = −1. R sets the output direction. Observer eyes face away from the output. Right-click or Remove to break.</p><p><b>Camera</b> Drag to orbit, Shift-drag to pan, wheel to zoom. Cutaway hides blocks without stopping the circuit.</p><p><b>Test</b> Use toggles switches, isolated dust, repeater delays and comparator mode. Click a target to simulate a hit. Two game ticks equal one redstone tick. Space pauses, comma goes back, period steps forward. Watch stops when a cell changes.</p><p><b>Copy</b> Select opposite corners and copy. Pick a destination face. The anchor is the minimum XYZ corner. Rotate or mirror before placing. Red means a collision or missing support.</p><p><b>Accuracy</b> Java 1.20.1 reference. Update order, quasi-connectivity, short pulses and piston interactions are approximate. Chunks, entities, arbitrary inventories and scheduled events on export are not reproduced. Test critical timing in a separate world.</p>')
+$('list').onclick=()=>{
+ dialog(tr('Lista de materiales','Materials'),'<p>'+tr('Sin contar el suelo de piedra.','Stone floor excluded.')+'</p>')
+ const counts={}
+ for(const b of world.cells.values())if(b.t!=='piston_head')counts[b.t]=(counts[b.t]||0)+1
+ for(const [t,n] of Object.entries(counts).sort((a,b)=>b[1]-a[1]))row(label(t),n+' ×')
+}
+$('export').onclick=()=>{
+ playing=false;refresh()
+ dialog(tr('Llevar a Java','Export to Java'),'<p>'+tr('Se exporta el montaje completo en su posición actual. No se guardan los ticks pendientes. Prueba primero en un mundo creativo de Java 1.20.1.','Exports the whole current build without pending ticks. Test first in a Java 1.20.1 creative world.')+'</p><label><input type="checkbox" id="floor" checked> '+tr('Incluir base de piedra','Include stone foundation')+'</label><p>'+tr('Litematica: coloca el archivo en la carpeta schematics de tu instancia. Para bloques de estructuras usa .nbt. Los barriles se representan con piedra equivalente.','For Litematica, put the file in the instance schematics folder. Use .nbt for structure blocks. Barrel levels are represented with stone.')+'</p>')
+ for(const lite of [true,false]){
+  const ext=lite?'litematic':'nbt'
+  $('content').append(makeButton('↓ .'+ext,async()=>{
+   try{download(await gzipNBT(world,lite,$('floor').checked),'redstone-studio.'+ext)}
+   catch(e){alert(tr('No se pudo exportar. ','Export failed. ')+e.message)}
+  }))
+ }
+ $('content').append(makeButton('↓ JSON',()=>json(world.encode(),'redstone-studio')),makeButton('↓ PNG',()=>cv.toBlob(b=>download(b,'redstone.png'))))
+}
+const localDesigns=()=>{try{const a=JSON.parse(readLocal(PROJECTS));return Array.isArray(a)?a:[]}catch{return []}}
+function openDesign(raw){
+ try{let w=World.decode(raw);loadWorld(w,7,true);$('modal').close()}
+ catch{alert(tr('Archivo no compatible','Unsupported design'))}
+}
+$('files').onclick=()=>{
+ playing=false;refresh()
+ const a=localDesigns()
+ dialog(tr('Mis construcciones','My builds'),'<p>'+tr('Copias en este navegador. Importa JSON del taller, .nbt o .litematic de una región de hasta 32 × 24 × 32 y solo con materiales admitidos. Importación experimental.','Local copies. Open workbench JSON, .nbt or single-region .litematic files up to 32 × 24 × 32 containing supported blocks. Experimental import.')+'</p><input id="name" maxlength="60" placeholder="'+tr('Nombre','Name')+'"><div class="row"><button id="saven" class="hot">'+tr('Guardar copia','Save copy')+'</button><button id="loadfile">'+tr('Importar','Import')+'</button></div>')
+ $('saven').onclick=()=>{
+  const name=$('name').value.trim();if(!name){$('name').focus();return}
+  if(storeLocal(PROJECTS,JSON.stringify([{name,data:world.encode()},...a])))$('files').click()
+ }
+ $('loadfile').onclick=()=>$('upload').click()
+ if(readLocal(SLOT))row(makeButton(tr('Último autoguardado','Last autosave'),()=>openDesign(readLocal(SLOT))),'Java')
+ a.forEach((v,i)=>row(makeButton(v.name,()=>openDesign(v.data)),makeButton('×',()=>{
+  if(confirm(tr('¿Eliminar esta copia? ','Delete this copy? ')+v.name)){storeLocal(PROJECTS,JSON.stringify(a.filter((_,k)=>k!==i)));$('files').click()}
+ })))
+ const legacy=readLocal('redstone.v1'),old=readLocal('rs.projects.v1')
+ if(legacy||old){
+  const p=document.createElement('p');p.textContent=tr('Tus diseños de Aurora permanecen intactos. Son de otro modelo de circuitos. Puedes descargar una copia para la versión archivada.','Your Aurora designs are untouched. Download a copy for the archived editor.');$('content').append(p)
+  if(legacy)$('content').append(makeButton('↓ Aurora JSON',()=>json({circuit:legacy},'aurora')))
+  try{for(const entry of JSON.parse(old)||[])$('content').append(makeButton('↓ '+entry.name,()=>json({circuit:entry.code},'aurora-copy')))}catch{}
+ }
+}
+$('upload').onchange=async e=>{
+ const file=e.target.files[0];if(!file)return
+ try{
+  if(file.size>4000000)throw Error('4 MB')
+  const w=/\.json$/i.test(file.name)?World.decode(await file.text()):await loadNBT(file)
+  loadWorld(w,7,true);playing=false;refresh();$('modal').close()
+ }catch(err){alert(tr('No se ha cambiado el circuito. Revisa el formato, tamaño o bloques no compatibles. ','No changes. Check file size, format or unsupported blocks. ')+err.message.slice(0,140))}
+ e.target.value=''
+}
+$('share').onclick=async()=>{
+ const code=btoa(world.encode())
+ if(code.length>30000){$('export').click();return}
+ const url=location.href.split(/[?#]/)[0]+'#java='+code
+ try{await navigator.clipboard.writeText(url);notice(tr('Enlace copiado','Link copied'))}
+ catch{dialog(tr('Copiar enlace','Copy link'),'<input readonly id="link">');$('link').value=url;$('link').select()}
+}
+window.onkeydown=e=>{
+ if($('modal').open||e.target.tagName==='SELECT'||e.target.tagName==='INPUT')return
+ const k=e.key.toLowerCase()
+ if(e.ctrlKey||e.metaKey){
+  const id=k==='z'?(e.shiftKey?'redo':'undo'):k==='y'?'redo':k==='c'&&boxB?'copy':k==='v'&&clip?'paste':null
+  if(id){e.preventDefault();$(id).click()}return
+ }
+ const id=({' ':'play',',':'back','.':'next',r:'orient',s:'select',escape:'cancel',f:'home'})[k]
+ if(id){e.preventDefault();$(id).click()}
+ if(k==='enter'&&mode==='paste')$('place').click()
+ if(/^[0-9]$/.test(k))choose(['use','redstone_wire','lever','redstone_lamp','repeater','redstone_torch','stone_button','stone','comparator','observer'][+k])
+}
+function init(){
+ let w,id=0,msg=''
+ try{
+  const demoKey=new URLSearchParams(location.search).get('build')
+  if(location.hash.startsWith('#java=')){
+   if(location.hash.length>500000)throw Error()
+   w=World.decode(atob(location.hash.slice(6)));id=7
+  }else if(/^#r[12]\./.test(location.hash)){
+   const raw=location.hash.slice(1)
+   dialog('Aurora','<p>'+tr('Este enlace pertenece a la versión anterior. Los componentes virtuales no tienen equivalencia directa en Java. Descarga el diseño original.','This is a legacy circuit. Its virtual components cannot be translated directly to Java. Download the original design.')+'</p>')
+   $('content').append(makeButton('↓ JSON',()=>json({circuit:raw},'aurora')))
+  }else if(demoKey!==null&&/^[0-6]$/.test(demoKey))id=+demoKey
+  else if(readLocal(SLOT)){w=World.decode(readLocal(SLOT));id=7}
+ }catch{msg=tr('Diseño no compatible','Unsupported design')}
+ resize();loadWorld(w||sample(id),id);language();scene()
+ if(msg)notice(msg)
+}
+window.onresize=()=>{resize();dirty=true}
+window.onhashchange=init
+let last=0,elapsed=0,drawAt=0
+function animate(ms){
+ const dt=Math.min(120,ms-last);last=ms
+ if(playing&&!$('modal').open){
+  elapsed+=dt
+  const gap=1000/Number($('speed').value)
+  while(elapsed>=gap&&playing){elapsed-=gap;tick()}
+ }else elapsed=0
+ if(spin&&!drag){yaw+=dt*.00019;dirty=true}
+ if(dirty&&ms-drawAt>=16){scene();diagnostics();drawAt=ms;dirty=false}
+ requestAnimationFrame(animate)
+}
+init();requestAnimationFrame(animate)
