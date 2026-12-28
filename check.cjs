@@ -1,0 +1,36 @@
+const assert=require('node:assert/strict')
+const {World,sample,key,opp}=require('./sim')
+function advance(w,n){for(let i=0;i<n;i++)w.step()}
+for(let i=0;i<=6;i++){
+ const w=sample(i);assert.equal(World.decode(w.encode()).encode(),w.encode())
+ advance(w,60);assert.equal(World.decode(w.encode()).encode(),w.encode())
+}
+let w=sample(0),edges=[],lit=new Set(),last=0
+for(let i=0;i<110;i++){
+ w.step();for(let b of w.cells.values())if(b.lit)lit.add(b)
+ let p=w.get([-5,0,0]).power;if(p&&!last)edges.push(w.tick);last=p
+}
+assert.equal(lit.size,15);assert.equal(edges[2]-edges[1],32)
+w=sample(1);advance(w,16);assert.equal(w.get([0,5,0]).power,15)
+w.use(w.get([-1,0,0]));advance(w,12);assert.equal(w.get([0,5,0]).power,0)
+w=sample(2);w.use(w.get([-4,0,0]));w.step()
+assert.equal(w.get([-1,2,0]).t,'slime_block');assert.equal(w.get([1,1,0]).t,'honey_block')
+advance(w,2);assert.equal(w.get([-1,4,0]).power,15);advance(w,2);assert.equal(w.get([-1,4,0]).power,0)
+w.use(w.get([-4,0,0]));w.step();assert.equal(w.get([-1,1,0]).t,'slime_block')
+w=sample(3);w.use(w.get([0,0,3]));advance(w,4);assert.ok(w.get([0,0,0]).locked)
+w.use(w.get([-4,0,0]));advance(w,4);assert.equal(w.get([0,0,0]).power,0)
+w.use(w.get([0,0,3]));advance(w,5);assert.equal(w.get([0,0,0]).power,15)
+w=sample(4);advance(w,6);assert.equal(w.get([0,0,0]).power,7)
+w=sample(5);w.use(w.get([0,3,0]));w.step();assert.ok(w.get([0,0,0]).quasi)
+for(let n of [12,13]){
+ w=new World();w.put([-2,0,0],'redstone_block');let p=w.put([-1,0,0],'piston')
+ for(let x=0;x<n;x++)w.put([x,0,0],'stone')
+ w.step();assert.equal(p.extended,n===12)
+}
+w=new World();w.put([-1,0,0],'redstone_block')
+for(let x=0;x<16;x++)w.put([x,0,0],'redstone_wire')
+w.settle();assert.equal(w.get([14,0,0]).power,1);assert.equal(w.get([15,0,0]).power,0)
+w=new World();w.put([0,0,0],'stone');let lever=w.put([0,1,0],'lever')
+let dust=w.put([1,0,0],'redstone_wire');w.use(lever);assert.equal(dust.power,15)
+w.remove([0,0,0]);w.prune();assert.equal(w.get([0,1,0]),undefined)
+console.log('PASS: sample round trips, clock, lamps, torch tower, slime/honey, observers, vertical pistons, locking, subtraction, QC input, 12-block limit, attenuation, support')

@@ -280,9 +280,9 @@ function sample(id){
   put(0,6,0,'redstone_lamp');put(-1,0,0,'lever',0,2)
  }else if(id===2){
   put(-4,0,0,'lever');dust(-3,0,0);put(-2,0,0,'sticky_piston',4)
-  put(-2,1,0,'slime_block');put(-1,1,0,'slime_block');put(0,1,0,'honey_block');put(1,1,0,'honey_block')
-  put(1,0,0,'sticky_piston',4);dust(2,0,0);put(3,0,0,'lever')
-  for(let x of [-2,-1,0,1])put(x,2,0,'white_wool')
+  put(-2,1,0,'slime_block');put(-1,1,0,'slime_block');put(1,1,0,'honey_block');put(2,1,0,'honey_block')
+  put(2,0,0,'sticky_piston',4);dust(3,0,0);put(4,0,0,'lever')
+  for(let x of [-2,-1,1,2])put(x,2,0,'white_wool')
   put(-1,4,0,'observer',4);put(-1,5,0,'redstone_lamp')
  }else if(id===3){
   put(-4,0,0,'lever');for(let x of [-3,-2,-1,1,2])dust(x,0,0)
