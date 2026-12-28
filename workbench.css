@@ -50,3 +50,7 @@ dialog .line{display:flex;align-items:center;justify-content:space-between;gap:6
  #top{left:6px;top:6px}#cam{top:6px;right:6px}.dock button{font-size:12px;padding:5px;min-width:25px}#status{bottom:5px}
 }
 @media(max-width:600px){#demo{order:5;flex-basis:100%}#cam{right:auto;left:6px;top:47px}#share{order:6}#demo{flex:1 1 60%;max-width:80%;min-width:60%}#export{font-size:11px}header{gap:3px}.brand{font-size:14px}#clipbar{bottom:34px}}
+
+#lesson{background:#152c32;border:1px solid #29605e;border-radius:9px;padding:10px;font-size:12px;line-height:1.45;color:#bef5ed;margin:8px 0}
+#qcAction{margin-top:7px;width:100%;background:#79edcc;color:#10242a;padding:7px}
+@media(max-width:780px){#lesson{order:-2;padding:3px}#qcText{display:none}#qcAction{margin:0}}

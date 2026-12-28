@@ -22,6 +22,29 @@ w.use(w.get([-4,0,0]));advance(w,4);assert.equal(w.get([0,0,0]).power,0)
 w.use(w.get([0,0,3]));advance(w,5);assert.equal(w.get([0,0,0]).power,15)
 w=sample(4);advance(w,6);assert.equal(w.get([0,0,0]).power,7)
 w=sample(5);w.use(w.get([0,3,0]));w.step();assert.ok(w.get([0,0,0]).quasi)
+{
+ const base=[0,0,0],side=[0,0,1],p=w.get(base)
+ advance(w,20);assert.ok(p.waiting&&!p.extended)
+ const copy=World.decode(w.encode());advance(copy,4);assert.ok(copy.get(base).waiting)
+ w.put([4,0,0],'stone');advance(w,4);assert.ok(!p.extended)
+ w.put(side,'stone');advance(w,4);assert.ok(p.extended&&!p.waiting)
+ w.use(w.get([0,3,0]));advance(w,5);assert.ok(p.waiting&&p.extended)
+ w.remove(side);advance(w,4);assert.ok(!p.extended&&!p.waiting)
+ w.put([-1,0,0],'redstone_block');advance(w,3);assert.ok(p.extended)
+ w.remove([-1,0,0]);advance(w,4);assert.ok(!p.extended)
+}
+// Competing ticks. A side repeater facing the main diode locks it first.
+for(const reverse of [false,true]){
+ const circuit=new World()
+ const parts=[[[0,0,0],'repeater',0],[[0,0,1],'repeater',3]]
+ for(const args of reverse?parts.reverse():parts)circuit.put(...args)
+ circuit.put([-1,0,0],'redstone_block');circuit.put([0,0,2],'redstone_block')
+ advance(circuit,2)
+ const main=circuit.get([0,0,0])
+ assert.ok(main.locked);assert.equal(main.power,0)
+ circuit.remove([0,0,2]);advance(circuit,4);assert.equal(main.power,15)
+}
+console.log('PASS: neighbor-gated QC on/off, save, distant updates, direct power, same-tick locking in both build orders')
 for(let n of [12,13]){
  w=new World();w.put([-2,0,0],'redstone_block');let p=w.put([-1,0,0],'piston')
  for(let x=0;x<n;x++)w.put([x,0,0],'stone')

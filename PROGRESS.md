@@ -4,7 +4,7 @@ Objetivo de Ángel: construir en un mundo 3D sin capas y probar mecanismos trasl
 
 ## Estado · taller Java
 
-Rama java-workbench. Puntos 478386d, efe1e19, b912837 y 8e29ac4. Los cambios posteriores están en el historial Git. El taller sustituye el editor de capas. El archivo index.html carga sim.js, nbt.js, voxel.js y workbench.js. CSS en workbench.css. Versión de caché v5.
+Rama java-workbench. Puntos 478386d, efe1e19, b912837 y 8e29ac4. Los cambios posteriores están en el historial Git. El taller sustituye el editor de capas. El archivo index.html carga sim.js, nbt.js, voxel.js y workbench.js. CSS en workbench.css. Versión de caché v6.
 
 - sim.js implementa los estados, señales y eventos discretos. voxel.js proyecta y selecciona caras. nbt.js serializa e importa un subconjunto. workbench.js controla la edición 3D, historial, archivos, traducciones y ejemplos.
 - Ejecutar node check.cjs y node ui-test.cjs en Redstone-Studio. Pasan pruebas internas de circuitos, caras, rebobinado, selección y doce recorridos gzip. Los escenarios están en sample(0)…sample(6).
@@ -12,9 +12,15 @@ Rama java-workbench. Puntos 478386d, efe1e19, b912837 y 8e29ac4. Los cambios pos
 
 El código dcad907f01293172e86cf6fdbf26298ee130deef se publicó en main y java-workbench. GitHub Pages terminó correctamente en la ejecución 52305308567. En Chrome se vieron las señales cambiando en la escalera de 148 piezas, el elevador doble de 16 piezas y el diálogo de exportación. Las dos pruebas Node pasan. Un lector independiente en Python comparó la escalera exportada en ambos formatos, con base de piedra, 19 × 6 × 7, 281 posiciones ocupadas y 25 estados en la paleta. Falta comprobar la descarga y la carga en el juego y en Litematica.
 
+## Segunda sesión del 28 de diciembre · v6
+
+Base 8b158f1. La demo ?build=5 guía el ciclo de palanca y piedra lateral. sim.js distingue alimentación y extensión. Cada pistón compara sus seis vecinos y conserva un evento ordenado si debe actuar. El estado de espera se conserva en JSON. Las instantáneas de la línea temporal incluyen el orden de programación. Los diodos comparten prioridades y se reevalúan las entradas entre eventos del mismo tick. Es una aproximación. Cambios transitorios, notificaciones indirectas, orden de vecinos y colisiones aún pueden divergir.
+
+Pasan node check.cjs y node ui-test.cjs con carga en espera, ciclos de extensión y retracción, cambios lejanos, bloqueo simultáneo en ambos órdenes y rebobinado de la demo. Falta contraste real en Java 1.20.1. Primera comparación reproducible en ?build=5 con pistón hacia el este en (0,0,0), piedra delante, piedra en (0,2,0), palanca encima. Esperar 5 ticks entre acciones. Encender, poner piedra en (0,0,1), apagar, quitar esa piedra. El simulador espera extensión 0,1,1,0 respectivamente. Registrar lo observado en el juego por separado.
+
 ## Cómo retomar
 
 1. Comprobar el último commit de main y java-workbench en GitHub. Trabajar desde la versión remota actualizada. La carpeta local puede contener archivos antiguos de Aurora sin seguimiento. Ignorar engine.js, studio.js, style.css, test.js y workbench.html. Ejecutar node check.cjs y node ui-test.cjs.
-2. Comparar en un mundo creativo de Java 1.20.1 la escalera, bloqueo, comparador, torre y pistón con alimentación diagonal. Registrar el estado por tick frente al simulador. Ver README para los límites. Si no se dispone del juego, comenzar por las pruebas de notificaciones vecinales de cuasiconectividad y marcar la comparación como pendiente.
-3. Implementar la cola de notificaciones vecinales, prioridad de ticks, pistones en movimiento, inventarios y tolvas. Mantener el rechazo explícito de bloques no soportados.
+2. Comparar en un mundo creativo de Java 1.20.1 la escalera, bloqueo, comparador, torre y pistón con alimentación diagonal. Registrar el estado por tick frente al simulador. Ver README para los límites. Si no se dispone del juego, avanzar con las pruebas de pistones en movimiento y marcar la comparación como pendiente.
+3. Ampliar las notificaciones indirectas y la prioridad de ticks. Implementar pistones en movimiento, inventarios y tolvas. Mantener el rechazo explícito de bloques no soportados.
 4. Guardar avances en java-workbench y actualizar main sin forzar solo si ambas ramas contienen los cambios previos. Actualizar este documento con resultados y siguiente prueba.

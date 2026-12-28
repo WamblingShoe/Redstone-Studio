@@ -71,7 +71,7 @@ function placement(hit){
  return world.supported(b)?b:null
 }
 function sampleState(){
- return {tick:world.tick,cells:structuredClone(world.cells)}
+ return {serial:world.serial,tick:world.tick,cells:structuredClone(world.cells)}
 }
 function record(){
  frames.length=index;frames.push(sampleState())
@@ -96,7 +96,7 @@ function loadWorld(w,id=7,remember=false,reset=true){
  if(id===2)selected=[-4,0,0]
  if(id===3)selected=[0,0,0]
  if(id===4)selected=[0,0,0]
- if(id===5)selected=[0,3,0]
+ if(id===5){w.qcDemo=true;selected=[0,3,0];pins=[[0,3,0],[0,0,0]]}
  choose('use')
 }
 function restore(from,to){
@@ -106,11 +106,11 @@ function restore(from,to){
 function state(p){const a=p&&world.get(p);return a?[a.t,a.d,a.n,a.on,a.power,a.extended,a.lit,a.locked,a.mask].join('/'):'air'}
 function rewind(i){
  if(!frames[i])return
- playing=false;index=i;const frame=frames[i];world.tick=frame.tick;world.cells=structuredClone(frame.cells);world.base.clear();world.settle();aim=null;refresh()
+ playing=false;index=i;const frame=frames[i];world.serial=frame.serial;world.tick=frame.tick;world.cells=structuredClone(frame.cells);world.base.clear();world.settle();aim=null;refresh()
 }
 function tick(){
  const old=state(watch)
- if(index+1<frames.length){let f=frames[++index];world.tick=f.tick;world.cells=structuredClone(f.cells);world.base.clear();world.settle()}
+ if(index+1<frames.length){let f=frames[++index];world.serial=f.serial;world.tick=f.tick;world.cells=structuredClone(f.cells);world.base.clear();world.settle()}
  else{world.step();index++;record()}
  if(watch&&old!==state(watch)){playing=false;notice(tr('Cambio en tick ','Change at tick ')+world.tick)}
  if(world.drops.length){notice(tr('Piezas sin soporte: ','Unsupported parts: ')+world.drops.length);world.drops=[]}
@@ -178,7 +178,31 @@ function refresh(){
  $('height').textContent=cut===23?tr('Todo','All'):'Y ≤ '+cut
  diagnostics()
 }
+const qcSide=[0,0,1]
+function qcGuide(){
+ const p=world.get([0,0,0]),lever=world.get([0,3,0]),stone=world.get(qcSide)
+ const visible=world.qcDemo&&piston(p?.t)&&p.d===0&&lever?.t==='lever'&&(!stone||stone.t==='stone')
+ $('lesson').hidden=!visible
+ if(!visible)return
+ $('qcText').textContent=p.event?tr('Actualización en cola. Avanza un tick.','Update queued. Advance one tick.'):
+  p.waiting?(p.extended?tr('Sin señal. El pistón sigue extendido hasta que cambie un vecino.','Power off. The piston stays extended until a neighbor changes.'):tr('Hay señal arriba. Falta un cambio junto al pistón.','Powered above. The piston needs a neighbor update.')):
+  p.extended?tr('Se ha extendido. Apaga la palanca.','Extended. Turn off the lever.'):tr('Activa la palanca de arriba y observa el pistón.','Switch on the upper lever and watch the piston.')
+ $('qcAction').disabled=!!p.event
+ $('qcAction').textContent=p.waiting?(stone?tr('Quitar piedra lateral','Remove side stone'):tr('Poner piedra lateral','Place side stone')):lever.on?tr('Apagar palanca','Switch off'):tr('Activar palanca','Switch on')
+}
+$('qcAction').onclick=()=>{
+ const p=world.get([0,0,0]),a=world.get(qcSide)
+ if(!world.qcDemo||!piston(p?.t)||p.event)return
+ selected=p.p
+ if(!p.waiting){use(world.get([0,3,0]));return}
+ if(a&&a.t!=='stone')return
+ before()
+ if(a)world.remove(qcSide)
+ else world.put(qcSide,'stone')
+ commit()
+}
 function diagnostics(){
+ qcGuide()
  const b=cur(),t=b?.t,p=world.signal(b)
  $('clock').textContent='T '+world.tick;$('total').textContent=world.cells.size+tr(' piezas',' parts')
  $('time').max=Math.max(1,frames.length-1);$('time').value=index;$('back').disabled=!index
@@ -191,6 +215,11 @@ function diagnostics(){
   if(t==='observer')info.push(tr('Observa ','Watches ')+dirs()[opp(b.d)])
   if(t==='repeater')info.push((b.n*2)+tr(' ticks de juego',' game ticks')+(b.locked?tr(' · Bloqueado',' · Locked'):''))
   if(t==='comparator')info.push(b.on?tr('Resta','Subtract'):tr('Comparación','Compare'))
+  if(piston(t)){
+   info.push(tr('Entrada ','Input ')+b.input+' / 15')
+   if(b.waiting)info.push(tr('Espera un cambio vecino','Waiting for neighbor update'))
+   else if(b.event)info.push(tr('Actualización pendiente','Update queued'))
+  }
   if(b.blocked)info.push(tr('Movimiento bloqueado','Movement blocked'))
   if(b.quasi)info.push(tr('Cuasiconectividad','Quasi-connectivity'))
   if(b.burn>world.tick)info.push(tr('Antorcha quemada','Burned out'))

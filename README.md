@@ -32,13 +32,15 @@ A browser-based redstone prototyping tool targeting **Minecraft Java Edition 1.2
 | Mechanics | Six-axis pistons, sticky retraction, adhesion, 12-block limit, quasi-power input | Exact neighbor notifications, collisions between moving assemblies, zero-tick behavior and block events |
 | Other | Barrel signal abstraction, simulated arrow hits, static block materials | Hoppers, item transport, projectiles, chunks, fluids, mobs and unsupported blocks |
 
-The simulator recomputes power across a discrete grid. Quasi-connectivity is checked each step even when Java might require a separate neighbor update. Observer detection is sampled. Piston movement is discrete. Do not rely on this tool alone to validate storage systems, farms, flying machines or synchronization.
+The simulator recomputes power across a discrete grid. Pistons sample power separately from neighbor notifications. A change to remote quasi-power can leave a piston waiting until a local update. The detector compares six neighboring states and can miss transient changes. Scheduled events use diode priority and scheduling order, with approximate ties. Observer detection is sampled. Piston movement is discrete. Do not rely on this tool alone to validate storage systems, farms, flying machines or synchronization.
 
 ## Verification
 
 Run `node check.cjs` and `node ui-test.cjs` with Node 22+ for engine, file and input regression checks. Codec tests export and read back six designs through both formats. These are internal checks, not in-game certification. For reproducible parity reports include a native JSON, Java version, orientation, game tick and expected versus observed output.
 
-Reference material: [Redstone mechanics](https://minecraft.wiki/w/Redstone_mechanics), [dust](https://minecraft.wiki/w/Redstone_Dust), [repeaters](https://minecraft.wiki/w/Redstone_Repeater), [quasi-connectivity](https://minecraft.wiki/w/Tutorial:Quasi-connectivity), [Litematic format](https://github.com/SmylerMC/litemapy/blob/master/docs/source/litematics.rst).
+Try the [interactive quasi-connectivity lab](https://wamblingshoe.github.io/Redstone-Studio/?build=5). Toggle the lever, add the side stone, turn off the lever and remove the stone. The two traces show lever power and piston extension. Pause and step to inspect pending events.
+
+Reference material: [block updates](https://techmcdocs.github.io/pages/GameMechanics/BlockUpdates/), [scheduled tick priority](https://minecraft.wiki/w/Tick), [Redstone mechanics](https://minecraft.wiki/w/Redstone_mechanics), [dust](https://minecraft.wiki/w/Redstone_Dust), [repeaters](https://minecraft.wiki/w/Redstone_Repeater), [quasi-connectivity](https://minecraft.wiki/w/Tutorial:Quasi-connectivity), [Litematic format](https://github.com/SmylerMC/litemapy/blob/master/docs/source/litematics.rst).
 
 ## Legacy designs
 

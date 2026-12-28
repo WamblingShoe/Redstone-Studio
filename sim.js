@@ -16,7 +16,7 @@ function fresh(p,t,d=0,f=4,n=1,on=false){
  return {p,t,d,f,n,on:!!on,power:torch(t)||t==='redstone_block'?15:0,strong:0,weak:0,mask:0,due:0,lit:false,locked:false,seen:null,off:[],burn:0,busy:0,extended:false,blocked:false}
 }
 class World{
- constructor(){this.cells=new Map();this.tick=0;this.base=new Map();this.moved=[];this.drops=[]}
+ constructor(){this.cells=new Map();this.tick=0;this.serial=0;this.base=new Map();this.moved=[];this.drops=[]}
  get(p){
   if(p[1]===-1&&valid([p[0],0,p[2]])){
    let k=key(p)
@@ -51,8 +51,8 @@ class World{
   if(!b)return
   if(b.t==='lever'||b.t==='comparator'||wire(b.t))b.on=!b.on
   if(b.t==='repeater')b.n=b.n%4+1
-  if(b.t==='stone_button'&&!b.on){b.on=true;b.due=this.tick+20}
-  if(b.t==='target'){b.power=b.n;b.due=this.tick+20}
+  if(b.t==='stone_button'&&!b.on){b.on=true;this.schedule(b,20)}
+  if(b.t==='target'){b.power=b.n;this.schedule(b,20)}
   this.settle()
  }
  links(b){
@@ -90,6 +90,38 @@ class World{
   return a?Math.max(this.emits(a,opp(d),skipWire),a.strong,skipWire?0:a.weak):0
  }
  max(b,dirs=ALL,skipWire=false){let p=0;for(let d of dirs)p=Math.max(p,this.read(b,d,skipWire));return p}
+ // Store event order on each block so that rewinding also restores pending work.
+ schedule(b,delay,priority=0){
+  b.due=this.tick+delay;b.priority=priority;b.order=++this.serial
+ }
+ priorityFor(b){
+  const front=this.near(b,b.d)
+  const chain=diode(front?.t)&&front.d!==opp(b.d)
+  if(b.t==='comparator')return chain?-1:0
+  return chain?-3:b.power?-2:-1
+ }
+ pistonInput(b){
+  const direct=this.max(b,ALL.filter(d=>d!==b.d))
+  const qc=this.max({p:vec(b.p,4)},[0,1,2,3,4])
+  b.quasi=!!qc&&!direct
+  b.input=Math.max(direct,qc)
+  return !!b.input
+ }
+ notifyPiston(b){
+  // Incoming quasi-power alone does not send a neighbor change to the base.
+  const on=this.pistonInput(b)
+  const signature=[key(b.p),b.d,...ALL.map(d=>{
+   const a=this.near(b,d)
+   return a?[a.t,a.d,a.f,+a.on,a.power,a.mask,a.up,+a.lit,+a.extended,+a.locked,a.strong,a.weak].join('/'):'-'
+  })].join('|')
+  if(signature!==b.neighbors){
+   b.neighbors=signature
+   if(on!==b.extended&&!b.event)b.event=++this.serial
+   if(on===b.extended)b.event=0
+   b.blocked=false
+  }
+  b.waiting=on!==b.extended&&!b.event&&!b.blocked
+ }
  settle(){
   const dust=[],queue=[]
   for(const a of this.base.values())a.strong=a.weak=0
@@ -121,7 +153,7 @@ class World{
   for(let b of this.cells.values()){
    if(b.t==='redstone_lamp'){
     if(this.max(b)||b.strong||b.weak){b.lit=true;b.due=0}
-    else if(b.lit&&!b.due)b.due=this.tick+4
+    else if(b.lit&&!b.due)this.schedule(b,4)
    }
    if(diode(b.t)){
     let rear=this.near(b,opp(b.d)),input=this.read(b,opp(b.d))
@@ -137,20 +169,21 @@ class World{
     }
     b.locked=b.t==='repeater'&&side>0
     b.want=b.t==='repeater'?(input?15:0):b.on?Math.max(0,input-side):input>=side?input:0
-    if(!b.locked&&b.want!==b.power&&!b.due)b.due=this.tick+(b.t==='repeater'?2*b.n:2)
+    if(!b.locked&&b.want!==b.power&&!b.due)this.schedule(b,b.t==='repeater'?2*b.n:2,this.priorityFor(b))
    }
    if(torch(b.t)){
     let support=this.near(b,opp(b.f))
     b.want=support&&this.max(support) || this.tick<b.burn?0:15
-    if(b.want!==b.power&&!b.due)b.due=this.tick+2
+    if(b.want!==b.power&&!b.due)this.schedule(b,2)
    }
   }
   for(const b of this.cells.values())if(b.t==='observer'){
    const a=this.near(b,opp(b.d))
    const state=a?[a.t,a.d,a.f,a.n,+a.on,a.power,a.mask,a.up,+a.lit,+a.extended,+a.locked].join(','):'air'
-   if(b.seen!==null&&state!==b.seen&&!b.due)b.due=this.tick+2
+   if(b.seen!==null&&state!==b.seen&&!b.due)this.schedule(b,2)
    b.seen=state
   }
+  for(const b of this.cells.values())if(piston(b.t))this.notifyPiston(b)
  }
  shift(first,d,base,pull){
   if(!first)return true
@@ -176,11 +209,8 @@ class World{
  }
  actuate(b){
   if(this.tick<b.busy)return
-  const pos=vec(b.p,b.d),above={p:vec(b.p,4)}
-  const direct=this.max(b,ALL.filter(d=>d!==b.d))
-  const qc=this.max(above,[0,1,2,3,4])
-  b.quasi=!!qc&&!direct
-  const on=!!(direct||qc)
+  b.event=0
+  const pos=vec(b.p,b.d),on=this.pistonInput(b)
   b.blocked=false
   if(on===b.extended)return
   if(on){
@@ -195,25 +225,29 @@ class World{
  }
  step(){
   this.moved=[];this.drops=[];this.settle();this.tick++
-  for(const b of this.cells.values()){
+  const due=[...this.cells.values()].filter(b=>b.due&&b.due<=this.tick)
+  due.sort((a,b)=>a.due-b.due||(a.priority||0)-(b.priority||0)||(a.order||0)-(b.order||0))
+  for(const b of due){
    if(!b.due||b.due>this.tick)continue
    b.due=0
    if(b.t==='stone_button')b.on=false
    if(b.t==='redstone_lamp')b.lit=false
    if(b.t==='target')b.power=0
-   if(b.t==='observer'){b.power=b.power?0:15;if(b.power)b.due=this.tick+2}
+   if(b.t==='observer'){b.power=b.power?0:15;if(b.power)this.schedule(b,2)}
    if(b.t==='comparator')b.power=b.want
    if(b.t==='repeater'&&!b.locked)b.power=b.power?b.want:15
    if(torch(b.t)&&b.power!==b.want){
     b.power=b.want
     if(!b.power){
      b.off=b.off.filter(t=>this.tick-t<=60);b.off.push(this.tick)
-     if(b.off.length>=8){b.burn=this.tick+160;b.due=b.burn}
+     if(b.off.length>=8){b.burn=this.tick+160;this.schedule(b,160)}
     }
    }
+   if(due.length>1&&(diode(b.t)||torch(b.t)||switcher(b.t)||b.t==='observer'||b.t==='target'))this.settle()
   }
   this.settle()
-  for(let b of [...this.cells.values()])if(piston(b.t)&&this.get(b.p)===b)this.actuate(b)
+  const events=[...this.cells.values()].filter(b=>b.event&&piston(b.t)).sort((a,b)=>a.event-b.event)
+  for(const b of events)if(this.get(b.p)===b)this.actuate(b)
   this.prune();this.settle()
  }
  signal(b){
@@ -224,7 +258,7 @@ class World{
   return Math.max(b.strong,b.weak,b.power)
  }
  encode(){
-  return JSON.stringify({format:'rs-java-1',blocks:[...this.cells.values()].filter(b=>b.t!=='piston_head').map(b=>[...b.p,kinds.indexOf(b.t),b.d,b.f,b.n,+b.on,+b.extended])})
+  return JSON.stringify({format:'rs-java-1',waiting:[...this.cells.values()].filter(b=>b.waiting).map(b=>key(b.p)),blocks:[...this.cells.values()].filter(b=>b.t!=='piston_head').map(b=>[...b.p,kinds.indexOf(b.t),b.d,b.f,b.n,+b.on,+b.extended])})
  }
  static decode(raw){
   const obj=JSON.parse(raw),w=new World()
@@ -243,7 +277,12 @@ class World{
    }
   }
   for(const b of w.cells.values())if(!w.supported(b))throw Error('support')
-  w.settle();return w
+  w.settle()
+  if(Array.isArray(obj.waiting))for(const id of obj.waiting){
+   const b=w.cells.get(id)
+   if(b&&piston(b.t)&&!!b.input!==b.extended){b.event=0;b.waiting=true}
+  }
+  return w
  }
 }
 function sample(id){
