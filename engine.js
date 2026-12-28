@@ -152,6 +152,41 @@ function example(i){
  }else if(i===4){
   add(2,5,'lever',0,1,1);row(3,6,5);add(7,5,'via');add(7,5,'via',0,1,0,1);row(8,11,5,1);add(12,5,'lamp',0,1,0,1)
   add(7,1,'lever');for(let y of [2,3,4,5,6,7,8])add(7,y,'dust',0,1,0,2);add(7,9,'lamp',0,1,0,2)
+ }else if(i===10){
+  // Aurora: one clock, a vertical bus, and three nested light chasers.
+  add(7,5,'via')
+  add(6,5,'clock',0,4)
+  for(let z=0;z<3;z++){
+   const L=1+2*z,R=14-L,T=1+z,B=10-T
+   const at=(x,y,t,d=0,n=1)=>add(x,y,t,d,n,0,z)
+   if(z)at(7,5,'via')
+   for(let y=T;y<=B;y++){
+    if(y!==5)at(7,y,'dust')
+   }
+   for(const y of [T,B]){
+    for(const dir of [-1,1]){
+     for(let i=1;i<=R-7;i++){
+      const x=7+i*dir
+      if(i%2)at(x,y,'repeat',dir===1?0:2,2)
+      else at(x,y,'dust')
+      if(i%2===0)at(x,y+(y===T?-1:1),'lamp')
+     }
+    }
+    at(7,y+(y===T?-1:1),'lamp')
+   }
+   for(let x of [L,R])for(let y=T+1;y<B;y++){
+    if(y===5)at(x,y,'lamp')
+    else if(y===T+1||y===B-1)at(x,y,'repeat',y<5?1:3,2)
+    else at(x,y,'dust')
+   }
+  }
+ }else if(i===11){
+  // Two-input three-channel delay lab
+  for(let y of [2,5,8]){
+   add(2,y,'clock',0,3);row(3,11,y)
+   for(let x of [5,8])add(x,y,'repeat',0,(y+1)/3)
+   add(12,y,'lamp')
+  }
  }else if(i===7){
   add(1,5,'clock',0,3);row(2,4,5);add(5,5,'sticky')
   for(let y of [4,5,6])add(6,y,'slime')
@@ -172,3 +207,45 @@ function example(i){
  c.settle();return c
 }
 if(typeof module!=='undefined')module.exports={Circuit,example}
+
+/** A single-floor blueprint. Never leave a head without its piston. */
+function capture(c,a,b){
+ const left=Math.min(a[0],b[0]),top=Math.min(a[1],b[1])
+ const w=Math.abs(a[0]-b[0])+1,h=Math.abs(a[1]-b[1])+1,parts=[]
+ for(const cell of c.cells.values()){
+  const {t,d,n,on}=cell,x=cell.x-left,y=cell.y-top
+  if(cell.z!==a[2]||x<0||y<0||x>=w||y>=h)continue
+  if(t==='head'||(actuator(t)&&on)){
+   const sign=t==='head'?-1:1,fx=x+sign*D[d][0],fy=y+sign*D[d][1]
+   if(fx<0||fy<0||fx>=w||fy>=h)return null
+  }
+  parts.push({x,y,t,d,n,on})
+ }
+ return {w,h,parts}
+}
+function transformClip(clip,mirror=false){
+ const {w,h}=clip
+ return {w:mirror?w:h,h:mirror?h:w,parts:clip.parts.map(b=>({...b,
+  x:mirror?w-1-b.x:h-1-b.y,y:mirror?b.y:b.x,d:mirror?(6-b.d)%4:(b.d+1)%4
+ }))}
+}
+function canStamp(c,clip,[x,y,z]){
+ return clip.parts.length>0&&inside(x,y,z)&&inside(x+clip.w-1,y+clip.h-1,z)&&
+  clip.parts.every(b=>!c.get(x+b.x,y+b.y,z))
+}
+function stamp(c,clip,anchor){
+ if(!canStamp(c,clip,anchor))return false
+ for(const b of clip.parts)c.put(anchor[0]+b.x,anchor[1]+b.y,anchor[2],b.t,b.d,b.n,b.on)
+ c.settle();return true
+}
+if(typeof module!=='undefined')Object.assign(module.exports,{capture,transformClip,canStamp,stamp})
+
+/** Return a period only after three matching intervals between rising edges. */
+function pulsePeriod(samples){
+ const edges=[]
+ for(let i=1;i<samples.length;i++)if(samples[i]>0&&!samples[i-1])edges.push(i)
+ if(edges.length<4)return null
+ const [a,b,c,d]=edges.slice(-4),period=d-c
+ return b-a===period&&c-b===period&&samples.length-1-d<period?period:null
+}
+if(typeof module!=='undefined')module.exports.pulsePeriod=pulsePeriod

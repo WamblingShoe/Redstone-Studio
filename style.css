@@ -20,3 +20,66 @@
  #seek{order:10;flex-basis:100%;margin:1px 5px}
 }
 @media(max-height:500px){#tools{display:flex}#tools button{min-width:32px}#meter{height:36px}#seek{order:0;flex-basis:80px}}
+
+/* Studio workbench */
+body{background:#0d111b;--line:#232e3f;--soft:#a4b4cd}
+header,footer{padding:10px 16px;background:#0f141f}
+main{grid-template-columns:186px minmax(0,1fr) 236px}
+header select{border-radius:9px;color:#dcf7ff;background:#182535}
+#library{border-right:1px solid var(--line);padding:16px 10px 10px;overflow:auto;scrollbar-width:thin}
+#palette{display:block;margin:0 6px 12px}
+#tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;border:0;padding:0;max-height:none;overflow:visible}
+#tools button{background:#151c29;border:1px solid #222f40;border-radius:10px;font-size:11px;flex-direction:column;justify-content:center;height:clamp(47px,calc((100dvh - 214px)/9),74px);gap:4px;padding:3px;margin:0;position:relative}
+#tools button:first-child{grid-column:span 2;flex-direction:row;font-size:13px}
+#tools span{display:block}#tools kbd{position:absolute;right:5px;top:3px;font-size:9px;opacity:.7}
+#tools button:nth-child(11){order:20}
+#tools button:hover{background:#222e42;border-color:#587497}
+#meter{background:#101622;padding:17px 14px}
+#meter button{padding:7px;margin:4px 0}
+#meter #channels button{margin:0 0 3px;padding:4px;background:#0d121c;font:12px monospace}
+#power{color:#f3f5ff;font-size:26px;margin-top:12px}
+#tips{font-size:12px}
+#board{cursor:crosshair}
+.moving #board{cursor:grab}
+.moving #board:active{cursor:grabbing}
+.floating{background:#0d1421e8;border-color:#344256;border-radius:12px;box-shadow:0 6px 25px #0002}
+.floating button{font-size:13px;font-weight:550;min-width:28px;min-height:31px}
+.floating.left,.floating.right{top:12px}
+#all.active,#auto.active,#orbit.active,#select.active{color:#8bf0e8;background:#163737!important;border-color:#366664!important}
+#gap{accent-color:#7ee9d5;width:80px;margin-right:8px}
+#selection{bottom:68px;left:50%;transform:translateX(-50%);white-space:nowrap;z-index:2}
+#selection:not(:has(button:not([hidden]))){display:none}
+#stamp,#copy{background:#126054}
+#toast{z-index:4}
+#hint{font:12px system-ui;bottom:25px;right:20px;max-width:48%}
+#scope{border:1px solid #2b3a51}
+#newProject,#projectList>div{display:flex;align-items:center;gap:6px}
+#projectList button:first-child{flex:1;overflow-wrap:anywhere}
+#projectList{max-height:45vh;overflow:auto}
+#examples{min-width:0}#speed{min-width:74px}
+@media(min-width:781px) and (max-width:1150px){
+ main{grid-template-columns:148px minmax(0,1fr) 195px}
+ #library{padding:10px 4px}#tools{gap:3px}#tools button{font-size:10px}
+ .brand{margin-right:4px;font-size:17px}header{gap:5px}
+ header button{padding:8px}
+}
+@media(min-width:781px) and (max-width:955px){.floating.right{top:60px;right:auto;left:13px}#hint{display:none}#gap{width:50px}}
+@media(max-width:780px){
+ main{display:flex}#library{order:2;padding:3px;flex-shrink:0}#palette,#tools kbd{display:none}
+ #tools{display:flex;gap:3px;overflow-x:auto;scrollbar-width:thin}
+ #tools button,#tools button:first-child{flex:none;min-width:58px;width:auto;height:45px;padding:2px 6px;flex-direction:column;font-size:10px;gap:1px}
+ #meter{padding:4px 8px;flex-shrink:0}#meter #power{font-size:13px;margin:0}
+ #meter button{margin:0}#channels{display:flex;gap:3px}
+ header,footer{padding:6px;gap:4px}.brand{margin:0}header button{font-size:12px;padding:7px}
+ #examples{max-width:23vw}.floating button{font-size:12px;min-height:25px;padding:4px}
+ #hint{bottom:12px;right:8px;font-size:10px;max-width:39%}#gap{width:50px}
+ #selection{bottom:49px}
+}
+@media(max-width:560px){
+ #examples{order:5;max-width:100%;width:100%}.floating.right{top:49px;left:6px;right:auto}.floating.left{top:7px}
+ .brand strong{font-size:14px}.brand{gap:4px}header button{font-size:11px;padding:6px}#projects{order:6}
+ #examples{width:70%;flex:1 1 60%}#time{min-width:40px}
+}
+
+#period{display:block;font-size:11px;color:#95e6ff;margin-bottom:6px}#channels button{white-space:pre}#meter #channels button{font-size:11px}
+@media(max-width:780px){#period{display:none}}

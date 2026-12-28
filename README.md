@@ -4,6 +4,20 @@
 
 Build a circuit, follow its pulses one tick at a time, then send someone a working copy in a link. Runs in English and Spanish, with no dependencies or accounts.
 
+## [Aurora · live 3D demo](https://wamblingshoe.github.io/Redstone-Studio/?demo=aurora)
+
+A 130-part circuit with one clock, a vertical bus and 36 lamps. Drag to orbit, scroll to zoom, Shift-drag to pan. Use the spacing slider to separate the three floors. Select a component in 3D and toggle **3D** off to edit that floor. **Top** gives a straight-down view.
+
+### Build once, reuse anywhere
+
+Select a rectangle with **S** and drag. Copy or cut with the toolbar or Ctrl/Cmd+C / X. Choose the top-left target cell, rotate with **R**, mirror with **M**, and click **Place**. Use **Paste** or Ctrl/Cmd+V to reuse the internal clipboard on a different floor. Occupied destinations and partial piston selections are rejected. **Esc** returns to Interact.
+
+**Projects** stores named copies in your current browser. Export JSON to move designs between devices. The Aurora demo opens without loading or overwriting your autosave. Editing a demo makes it your new autosave.
+
+### Signal analyzer
+
+Choose **Delay bench** to compare three outputs driven by synchronized clocks with different repeater delays. Each row tracks a cell for up to 64 ticks. A period estimate appears after three matching rising-edge intervals. Click a trace label to remove it. Select and pin any other cell, even across floors. Measurements use simulator ticks, independent of playback speed.
+
 ## Mechanical lab
 
 [**Run the motion sensor**](https://wamblingshoe.github.io/Redstone-Studio/#r2.1507030250101035010104501010550c010640f010650f010660f010630e010670e010830d0109301010a301010b301010c301010d303010850d0109501010a501010b501010c501010d503010870d0109701010a701010b701010c701010d703010)
@@ -34,7 +48,7 @@ A sticky piston slides a five-block carriage. Three observers see the incoming b
 | Ctrl/Cmd + Z, Ctrl/Cmd + Y | Undo or redo layout changes |
 | File | Export JSON, import a circuit or save a PNG |
 
-Use Interact to toggle a lever, press a button, change a repeater delay or clock period, and switch comparator mode. Stack two vias at matching coordinates to link adjacent layers. The editor displays one layer at a time. Local edits save to this browser. Export a JSON file before loading a different design if you want to keep both.
+Use Interact to toggle a lever, press a button, change a repeater delay or clock period, and switch comparator mode. Stack two vias at matching coordinates to link adjacent layers. The editor supports a three-layer overview and single-layer editing. Local edits save to this browser. Export a JSON file before loading a different design if you want to keep both.
 
 ## Simulation model
 

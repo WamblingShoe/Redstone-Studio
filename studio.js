@@ -49,131 +49,170 @@ const icons=[
 'M3 7L12 2L21 7V17L12 22L3 17ZM3 7L12 12L21 7M12 12V22',
 'M3 4H21V20H3ZM7 9V11M17 9V11M9 15H15',
 'M6 3H18L23 12L18 21H6L1 12ZM9 8H15L17 12L15 16H9L7 12Z']
+// Orthographic projection. Coordinates are expressed in cells, height in layer units.
+let yaw=.57,pitch=.59,stacked=false,spin=false,gap=2.15,mode='edit',rect=null,clip=null,anchor=null
+let hits=[],baseY=0,pins=[],activeZ=0,lastPaint=0
+const clamp=(v,l,h)=>Math.max(l,Math.min(v,h))
 function project(x,y,h=0){
- let a=x-7,b=y-5
- for(let i=0;i<view;i++)[a,b]=[-b,a]
- return [W/2+panX+(a-b)*S,H/2+panY+(a+b)*S*.53-h*S]
+ const c=Math.cos(yaw),s=Math.sin(yaw),u=x-7,v=y-5
+ return [W/2+panX+S*(c*u-s*v),baseY+panY+S*((s*u+c*v)*Math.sin(pitch)-(activeZ+h)*Math.cos(pitch))]
 }
 function pick(e,parts=tool===0||tool===10||e.button===2){
- let r=canvas.getBoundingClientRect(),a=(e.clientX-r.left-W/2-panX)/S,b=(e.clientY-r.top-H/2-panY)/(.53*S)
- // Hit-test raised parts before intersecting the floor plane.
- if(parts){
-  let hit=null,front=-Infinity
-  const mx=e.clientX-r.left,my=e.clientY-r.top
-  for(const c of board.cells.values()){
-   if(c.z!==layer||c.t==='dust')continue
-   const [cx,cy]=project(c.x,c.y)
-   let dx=Math.abs(mx-cx)/S,dy=(cy-my)/S
-   const height={slime:.76,honey:.76,block:.76,piston:.65,sticky:.65,observer:.65,head:.5,lamp:.80,clock:.57,button:.38,via:.28}[c.t]||.16
-   let over=dx<.79&&dy>=-(.79-dx)*.53&&dy<=height+(.79-dx)*.53
-   if(c.t==='lever'){
-    const [tx,ty]=project(c.x+(c.on?.21:-.21),c.y,.81)
-    const u=Math.max(0,Math.min(1,(cy-my)/(cy-ty)))
-    over||=Math.abs(mx-cx-u*(tx-cx))<.29*S&&dy>=0&&my>=ty-.23*S
+ const r=canvas.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top
+ if((parts&&mode==='edit')||stacked){
+  for(let i=hits.length-1;i>=0;i--){
+   let [poly,b]=hits[i],insideFace=false
+   for(let j=0,k=poly.length-1;j<poly.length;k=j++){
+    const [x,y]=poly[j],[u,v]=poly[k]
+    if((y>my)!==(v>my)&&mx<(u-x)*(my-y)/(v-y)+x)insideFace=!insideFace
    }
-   if(directed(c.t))over||=dx<.55&&dy>0&&dy<.74
-   if(over&&cy>front){front=cy;hit=[c.x,c.y,c.z]}
+   if(insideFace)return [b.x,b.y,b.z]
   }
-  if(hit)return hit
  }
- let x=(b+a)/2,y=(b-a)/2
- for(let i=0;i<view;i++)[x,y]=[y,-x]
- x=Math.round(x+7);y=Math.round(y+5)
+ if(stacked)return null
+ let a=(mx-W/2-panX)/S,b=(my-baseY-panY)/(S*Math.sin(pitch)),c=Math.cos(yaw),s=Math.sin(yaw)
+ let x=Math.round(7+c*a+s*b),y=Math.round(5-s*a+c*b)
  return inside(x,y,layer)?[x,y,layer]:null
 }
-function poly(points,fill,edge){
+function poly(points,fill,edge,hit){
  g.beginPath();for(let [x,y] of points)g.lineTo(x,y);g.closePath();g.fillStyle=fill;g.fill()
  if(edge){g.strokeStyle=edge;g.lineWidth=.85;g.stroke()}
+ if(hit)hits.push([points,hit])
 }
 function line(a,b,color,width){
  g.beginPath();g.moveTo(...a);g.lineTo(...b);g.lineWidth=width;g.strokeStyle=color;g.stroke()
 }
-function box(x,y,z,r,h,top,l,rgt){
- let [a,b]=project(x,y,z+h),v=r*S*2,k=v*.53,d=h*S
- poly([[a-v,b],[a,b+k],[a,b+k+d],[a-v,b+d]],l)
- poly([[a+v,b],[a,b+k],[a,b+k+d],[a+v,b+d]],rgt)
- poly([[a-v,b],[a,b-k],[a+v,b],[a,b+k]],top,'#0003')
-}
 function textAt(s,x,y,size,color){
  g.fillStyle=color;g.font='bold '+size+'px monospace';g.textAlign='center';g.textBaseline='middle';g.fillText(s,x,y)
 }
-function drawPart(b){
- const {x,y,t,p,d,n,on}=b,red=p?'rgb(255,'+(35+5*p)+',68)':'#84313d',shine=p?'#ffd4a2':'#b95460'
- const tile=(z,r,h,...c)=>box(x,y,z,r,h,...c)
- let P=(u,v,h)=>project(x+u,y+v,h)
- if(p){g.shadowColor=t==='lamp'?'#ffab38':'#ff203c';g.shadowBlur=S*.42}
+function face(x,y,z,w,l=w){
+ return [[-w,-l],[w,-l],[w,l],[-w,l]].map(([u,v])=>project(x+u,y+v,z))
+}
+function prism(x,y,z,w,l,h,colors,hit){
+ const a=face(x,y,z,w,l),b=face(x,y,z+h,w,l)
+ for(let i of [Math.sin(yaw)>0?1:3,Math.cos(yaw)>0?2:0]){
+  let j=(i+1)%4
+  poly([a[i],a[j],b[j],b[i]],colors[1+i%2],'#08102640',hit)
+ }
+ poly(b,colors[0],'#ffffff1d',hit)
+}
+function glow(x,y,r,col){
+ const f=g.createRadialGradient(x,y,0,x,y,r);f.addColorStop(0,col);f.addColorStop(1,'transparent')
+ g.fillStyle=f;g.fillRect(x-r,y-r,2*r,2*r)
+}
+const rock=['#465571','#303c56','#1d273d'],slab=['#b5c5da','#7185a5','#515e7b']
+function drawPart(b,ghost=false){
+ const {x,y,t,p,d,n,on}=b,red=p?'rgb(255,'+(37+5*p)+',68)':'#954155',shine=p?'#fff0cf':'#ce6771'
+ const P=(u,v,h)=>project(x+u,y+v,h),[u,v]=D[d],A=(i,j,h)=>P(u*i-v*j,v*i+u*j,h)
+ const hit=ghost?null:b
+ function block(i,j,z,w,l,h,colors){
+  prism(x+u*i-v*j,y+v*i+u*j,z,u?w:l,u?l:w,h,colors,hit)
+ }
+ function cube(z,w,h,colors){block(0,0,z,w,w,h,colors)}
+ if(stacked&&!ghost)cube(-.14,.495,.14,rock)
+ if(p)glow(...P(0,0,.1),S*.96,t==='lamp'?'#ffbf5866':'#ff163749')
  if(conductor(b)){
-  D.forEach(([u,v],i)=>{
-   const a=board.near(b,i)
-   if(!a)return
-   if(directed(a.t)&&a.t!=='compare'&&a.d%2!==i%2)return
-   line(P(0,0,.03),P(u*(conductor(a)?.51:.75),v*(conductor(a)?.51:.75),.03),red,S*.19)
+  D.forEach(([a,k],i)=>{
+   const other=board.near(b,i)
+   if(!other||['slime','block','honey','head'].includes(other.t))return
+   if(directed(other.t)&&other.t!=='compare'&&other.d%2!==i%2)return
+   const end=P(a*(conductor(other)?.52:.69),k*(conductor(other)?.52:.69),.04)
+   line(P(0,0,.04),end,red,S*.17)
+   if(p)line(P(0,0,.045),end,'#ffb48e',S*.045)
   })
-  tile(.01,.17,.08,red,'#8e2332','#671d2a')
-  if(t==='via'){tile(.08,.27,.12,'#72bdfc','#326191','#174366');tile(.21,.14,.08,red,'#75253c','#511528')}
+  cube(.015,.16,.075,[p?'#ffb484':'#aa4057',red,'#72273b'])
+  if(t==='via'){
+   cube(.08,.31,.16,['#68b9ef','#3570ae','#264879']);cube(.24,.17,.08,[p?'#ceffff':'#1c3551',red,red])
+   if(stacked&&board.get(x,y,b.z-1)?.t==='via'){
+    line(P(0,0,-gap+.2),P(0,0,-.08),'#4ba5ff66',S*.26)
+    line(P(0,0,-gap+.2),P(0,0,-.08),p?'#9ffaff':'#5383af',S*.08)
+   }
+  }
  }else if(glue(t)||t==='block'){
   const colors=t==='slime'?['#82eb9e','#44966c','#24654e']:t==='honey'?['#ffcc64','#e4903a','#ab581e']:['#b8c5d6','#758398','#566276']
-  tile(0,.465,.76,...colors)
-  tile(.76,.34,.02,glue(t)?'#ffffff40':'#94a5bc',colors[1],colors[2])
-  if(glue(t))tile(.78,.15,.02,colors[0],colors[1],colors[2])
+  cube(0,.465,.81,colors);cube(.81,.344,.02,[glue(t)?'#ffffff40':'#94a5bc',colors[1],colors[2]])
+  if(glue(t))cube(.83,.15,.02,colors)
  }else if(actuator(t)||t==='observer'||t==='head'){
-  const [u,v]=D[d],A=(i,j,h)=>P(u*i-v*j,v*i+u*j,h)
   const cap=t==='sticky'?'#78f09a':'#ffc775'
   if(t==='head'){
-   line(A(-.7,0,.33),A(.24,0,.33),'#cb8f57',S*.28)
-   const source=board.near(b,(d+2)%4)
-   line(A(.21,-.37,.35),A(.21,.37,.35),source?.t==='sticky'?'#69e092':'#ffc775',S*.29)
+   block(-.27,0,.26,.48,.11,.21,['#e7b276','#b26d37','#975327'])
+   block(.25,0,.04,.12,.42,.6,[board.near(b,(d+2)%4)?.t==='sticky'?'#69e092':'#ffc775','#966643','#764634'])
   }else{
-   tile(0,.425,.65,t==='observer'?'#8597ab':'#55677c','#475267','#253045')
+   cube(0,.44,.69,t==='observer'?slab:rock)
    if(t==='observer'){
-    for(let j of [-.15,.15])box(x-.22*u-v*j,y-.22*v+u*j,.65,.075,.09,'#162439','#172031','#162439')
-    box(x+.25*u,y+.25*v,.65,.115,.08,p?'#ffefd2':'#a71e39',red,red)
+    for(let j of [-.16,.16])block(-.22,j,.69,.085,.075,.05,['#162439','#172031','#162439'])
+    block(.23,0,.69,.12,.12,.07,[p?'#ffefd2':'#a71e39',red,red])
    }else{
-    poly([A(.19,-.4,.67),A(.4,-.4,.67),A(.4,.4,.67),A(.19,.4,.67)],cap)
-    poly([A(.13,0,.68),A(-.23,-.22,.68),A(-.23,.22,.68)],b.blocked?'#ff5555':'#e4f0ff')
+    block(.29,0,.69,.13,.43,.045,[cap,cap,cap])
+    poly([A(.13,0,.7),A(-.23,-.22,.7),A(-.23,.22,.7)],b.blocked?'#ff5555':'#e4f0ff')
     if(b.blocked)textAt('!',...P(0,0,1.12),16,'#ff746f')
    }
   }
  }else if(t==='lamp'){
-  tile(0,.41,.76,p?'#ffdc84':'#685449',p?'#fa9239':'#493735',p?'#c46221':'#322529')
-  tile(.76,.30,.035,p?'#fff5b4':'#957351','#634332','#7b4931')
-  for(let i of [-1,1]){let [a,b]=P(0,0,.75);line([a+i*.41*S,b+.22*S],[a+i*.41*S,b+.94*S],'#2a192975',.07*S)}
+  if(p){g.shadowColor='#ffad41';g.shadowBlur=S*.45}
+  cube(0,.43,.79,p?['#ffd575','#ffab49','#ed7232']:['#7a5a50','#58403f','#392f39'])
+  g.shadowBlur=0
+  cube(.79,.34,.035,p?['#fff9c6','#ffe09c','#ffa750']:['#a77b5c','#6a4b41','#593f3e'])
+  if(p)glow(...P(0,0,.73),S*1.1,'#ffdc8277')
  }else{
-  tile(0,.38,.16,'#a8b7c8','#627188','#384760')
+  cube(0,.39,.17,slab)
   if(t==='lever'){
-   line(P(0,0,.18),P(on?.21:-.21,0,.81),'#e9b879',S*.14)
-   box(x+(on?.21:-.21),y,.7,.13,.22,p?'#78fbc6':'#f56c69','#6f4950','#343244')
+   line(A(0,0,.18),A(on?.22:-.22,0,.81),'#e9b879',S*.15)
+   block(on?.22:-.22,0,.68,.13,.13,.22,[p?'#78fbc6':'#f56c69','#6f4950','#343244'])
   }else if(t==='clock'||t==='button'){
-   tile(.16,.27,t==='clock'?.41:p?.08:.22,t==='clock'?'#75dbf8':red,'#315777','#343953')
-   if(t==='clock'){let a=board.tick*Math.PI/(2*n);line(P(0,0,.6),P(Math.cos(a)*.23,Math.sin(a)*.23,.6),'#12334d',.09*S)}
+   cube(.17,.28,t==='clock'?.41:p?.08:.22,[t==='clock'?'#75dbf8':red,'#315777','#343953'])
+   if(t==='clock'){let a=board.tick*Math.PI/(2*n);line(P(0,0,.61),P(Math.cos(a)*.23,Math.sin(a)*.23,.61),'#12334d',.09*S)}
   }else{
-   const [u,v]=D[d],A=(i,j,h)=>P(u*i-v*j,v*i+u*j,h)
    poly([A(.38,0,.18),A(-.02,.23,.18),A(-.02,-.23,.18)],'#182234')
    for(let j of t==='compare'?[-.16,.16]:[0]){
     const f=t==='repeat'?-.09-.055*n:-.21
-    box(x+u*f-v*j,y+v*f+u*j,.17,.087,.29,'#cca263','#946347','#684332')
-    box(x+u*f-v*j,y+v*f+u*j,.46,.115,.16,shine,red,'#822336')
+    block(f,j,.17,.086,.086,.29,['#cca263','#946347','#684332'])
+    block(f,j,.46,.115,.115,.16,[shine,red,'#822336'])
    }
-   if(t==='not'||t==='compare')textAt(t==='not'?'¬':on?'−':'≥',...P(0,0,.86),Math.max(12,S*.43),'#f4fcff')
+   if(t!=='repeat')textAt(t==='not'?'¬':on?'−':'≥',...P(0,0,.86),Math.max(12,S*.38),'#fff')
   }
  }
- g.shadowBlur=0
- if(labels)textAt(p,...P(0,0,t==='dust'?.27:1.13),Math.max(10,S*.39),'#fff')
+ if(labels&&!ghost)textAt(p,...P(0,0,t==='dust'?.27:1.13),Math.max(11,S*.32),'#fff')
 }
 function draw(){
- S=Math.max(2,Math.min((W-24)/26,(H-92)/13.78))*zoom
- g.clearRect(0,0,W,H)
- g.fillStyle='#849ab321'
- for(let i=panX%22;i<W;i+=22)for(let j=panY%22;j<H;j+=22)g.fillRect(i,j,1.3,1.3)
- let tiles=[]
- for(let x=0;x<NX;x++)for(let y=0;y<NY;y++)tiles.push([x,y,project(x,y)[1]])
- tiles.sort((a,b)=>a[2]-b[2])
- for(let [x,y] of tiles){
-  let sel=selected&&selected[0]===x&&selected[1]===y&&selected[2]===layer,hot=hover&&hover[0]===x&&hover[1]===y
-  box(x,y,-.33,.487,.33,hot?'#53637b':sel?'#365d63':(x+y)%2?'#303b4e':'#2b3547','#19202c','#111924')
-  if(hot||sel)poly([[0,-.48],[.48,0],[0,.48],[-.48,0]].map(([u,v])=>project(x+u,y+v)),'#0000',hot?'#ffffff':'#6dffcc')
+ if(!W||!H)return
+ const c=Math.cos(yaw),s=Math.sin(yaw),v=Math.sin(pitch),k=Math.cos(pitch)
+ const levels=stacked?[0,1,2]:[layer],rise=stacked?gap*2:0
+ const width=Math.abs(c)*15+Math.abs(s)*11,height=(Math.abs(s)*15+Math.abs(c)*11)*v+(rise+1.35)*k
+ S=Math.max(2,Math.min((W-28)/Math.max(width,spin?18.61:0),(H-122)/(spin?18.61*v+(rise+1.35)*k:height)))*zoom
+ baseY=H*.49+(rise+.65)*k*S/2
+ g.clearRect(0,0,W,H);hits=[]
+ let wash=g.createRadialGradient(W/2,H*.48,0,W/2,H*.48,Math.max(W,H)*.68)
+ wash.addColorStop(0,'#1c3045');wash.addColorStop(1,'#090d16');g.fillStyle=wash;g.fillRect(0,0,W,H)
+ g.fillStyle='#98ccff24'
+ for(let i=panX%24;i<W;i+=24)for(let j=panY%24;j<H;j+=24)g.fillRect(i,j,1.15,1.15)
+ activeZ=0
+ prism(7,5,-.4,7.56,5.56,.36,['#121e30','#1f2c42','#172338'])
+ for(let x=0;x<NX;x++)for(let y=0;y<NY;y++){
+  poly(face(x,y,0,.483),(x+y)%2?'#2b374b':'#283347','#ffffff09')
  }
- for(let [x,y] of tiles){let b=board.get(x,y,layer);if(b)drawPart(b)}
+ for(const z of levels){
+  activeZ=stacked?gap*z:0
+  const cells=[...board.cells.values()].filter(b=>b.z===z).sort((a,b)=>(a.x-b.x)*s+(a.y-b.y)*c)
+  for(const b of cells)drawPart(b)
+  for(const [a,col] of [[selected,'#7effd3'],[hover,'#ffffff'],[watch,'#ff7585']]){
+   if(a&&a[2]===z)poly(face(a[0],a[1],.005,.488),col+'14',col)
+  }
+  pins.forEach((a,i)=>{if(z===a[2])textAt('ABC'[i],...project(a[0],a[1],1.22),14,traceColors[i])})
+ }
+ activeZ=0
+ if(!stacked&&rect&&mode==='select'){
+  const [a,b]=rect
+  poly(face((a[0]+b[0])/2,(a[1]+b[1])/2,.02,(Math.abs(a[0]-b[0])+1)/2,(Math.abs(a[1]-b[1])+1)/2),'#56e2ff30','#78eaff')
+ }
+ if(!stacked&&mode==='paste'&&anchor&&clip){
+  const [x,y,z]=anchor,col=canStamp(board,clip,anchor)?'#6af1c6':'#ff6178'
+  poly(face(x+(clip.w-1)/2,y+(clip.h-1)/2,.02,clip.w/2,clip.h/2),col+'33',col)
+  g.globalAlpha=.6
+  for(const b of clip.parts)drawPart({...b,x:b.x+x,y:b.y+y,z,p:0},true)
+  g.globalAlpha=1
+ }
+ $('rotate').textContent=['→','↘','↓','↙','←','↖','↑','↗'][((Math.round(Math.atan2(Math.sin(yaw+dir*Math.PI/2)*v,Math.cos(yaw+dir*Math.PI/2))*4/Math.PI)%8)+8)%8]+' R'
 }
 function resize(){
  let r=canvas.getBoundingClientRect(),ratio=Math.min(devicePixelRatio,2)
@@ -194,16 +233,13 @@ function inspect(sample=false){
  $('delay').hidden=!b||!['repeat','clock','compare','lever','button'].includes(b.t)
  $('delay').textContent=b?.t==='repeat'?tr('Delay','Retardo')+' · '+b.n+' t':b?.t==='clock'?tr('Period','Periodo')+' · '+4*b.n+' t':b?.t==='compare'?tr('Mode','Modo')+' '+(b.on?'−':'≥'):tr('Activate','Activar')
  $('time').textContent='T '+board.tick;$('count').textContent=board.cells.size+tr(' parts',' piezas')
- const c=$('scope').getContext('2d');c.clearRect(0,0,400,168)
- c.fillStyle='#212939';for(let i=0;i<400;i+=25)c.fillRect(i,0,1,168);for(let i=0;i<168;i+=21)c.fillRect(0,i,400,1)
- c.strokeStyle='#63efba';c.lineWidth=3;c.beginPath()
- signals.forEach((v,i)=>{let x=400-(signals.length-i)*6.25;c.lineTo(x,149-v*8.6);c.lineTo(x+6.25,149-v*8.6)});c.stroke()
+ traces()
 }
 function ui(){
  $('tools').innerHTML=names().map((n,i)=>'<button title="'+n+'" aria-label="'+n+'"><svg viewBox="0 0 24 24" fill="none" stroke="'+['#bde3fc','#ff545d','#f6bb77','#ffd365','#fa777d','#fca5c3','#dcbd9a','#78dafa','#ddabfc','#90badf','#9daabd','#ffcb80','#8bf9a0','#8cceff','#b3c5da','#8decaf','#ffba4d'][i]+'" stroke-width="1.8" stroke-linejoin="round"><path d="'+icons[i]+'"/></svg><span>'+n+'</span><kbd>'+(i<10?i:i===10?'X':'')+'</kbd></button>').join('')
  Array.from($('tools').children).forEach((el,i)=>{el.onclick=()=>choose(i)})
- const demos=es?['Secuenciador','Puerta OR','Puerta AND','Resta analógica','Cruce de capas','Lienzo vacío','Personalizado','Sensor de movimiento','Prueba de pistones','Slime y miel']:['Pulse sequencer','OR gate','AND gate','Analog subtraction','Layer crossing','Blank board','Custom','Motion sensor','Piston test','Slime & honey']
- $('examples').innerHTML=[7,8,9,0,1,2,3,4,5,6].map(i=>'<option value="'+i+'" '+(i===6?'disabled':'')+'>'+demos[i]+'</option>').join('')
+ const demos=es?['Secuenciador','Puerta OR','Puerta AND','Resta analógica','Cruce de capas','Lienzo vacío','Personalizado','Sensor de movimiento','Prueba de pistones','Slime y miel','Aurora · 3D','Banco de retardos']:['Pulse sequencer','OR gate','AND gate','Analog subtraction','Layer crossing','Blank board','Custom','Motion sensor','Piston test','Slime & honey','Aurora · 3D','Delay bench']
+ $('examples').innerHTML=[10,11,7,8,9,0,1,2,3,4,5,6].map(i=>'<option value="'+i+'" '+(i===6?'disabled':'')+'>'+demos[i]+'</option>').join('')
  $('examples').value=demo
  document.documentElement.lang=es?'es':'en'
  for(let [id,en,sp] of [['lang','ES','EN'],['file','File','Archivo'],['share','Share ↗','Compartir ↗'],['ins','Inspector','Inspector'],['scopeLabel','Signal · 64 ticks','Señal · 64 ticks'],['step','Step ▸','Paso ▸']])$(id).textContent=tr(en,sp)
@@ -212,8 +248,10 @@ function ui(){
  choose(tool);refresh()
 }
 function choose(i){
+ mode='edit';rect=null;anchor=null;spin=false;if(i!==0)stacked=false
  tool=i;Array.from($('tools').children).forEach((el,j)=>el.classList.toggle('active',i===j))
  $('hint').textContent=i===0?tr('Click a part to inspect or interact','Toca una pieza para usarla o inspeccionarla'):names()[i]+'  ·  '+tr('Click to place','Toca para colocar')
+ refresh()
 }
 function refresh(){
  timeline()
@@ -223,27 +261,29 @@ function refresh(){
  $('down').disabled=layer===0;$('up').disabled=layer===2
  $('undo').disabled=!historyBack.length;$('redo').disabled=!future.length
  $('examples').value=demo
- inspect();draw()
+ editorUI();inspect();draw()
 }
 const saveKey='redstone.v1'
 try{const language=localStorage.getItem('rs.lang');if(language)es=language==='es'}catch{}
 function save(){
  recordEdit()
  try{localStorage.setItem(saveKey,board.encode())}catch{}
- if(location.hash)try{history.replaceState(null,'',location.pathname+location.search)}catch{}
+ if(location.hash||location.search)try{history.replaceState(null,'',location.pathname)}catch{}
 }
 function remember(){
  historyBack.push([board.encode(),layer,demo]);if(historyBack.length>80)historyBack.shift();future=[]
 }
 function restore(from,to){
  if(!from.length)return
- to.push([board.encode(),layer,demo]);let [s,z,i]=from.pop();load(Circuit.decode(s),i,z)
+ to.push([board.encode(),layer,demo]);let [s,z,i]=from.pop();load(Circuit.decode(s),i,z);save()
 }
 function load(c,i=6,z=0){
- board=c;resetTime();demo=i;layer=z;signals=[];selected=null
+ board=c;resetTime();demo=i;stacked=i===10||(i===6&&[...c.cells.values()].some(b=>b.z>0));pins=[];layer=z;signals=[];selected=null
  let b=[...c.cells.values()].find(b=>b.t==='lamp'&&b.z===z)
  if(b)selected=[b.x,b.y,z]
- choose(0);home();refresh();save()
+ if(i===11)pins=[[12,2,0],[12,5,0],[12,8,0]]
+ if(i===10||i===11)playing=true
+ choose(0);home();refresh();if(i===6)save();else if(location.hash||location.search)history.replaceState(null,'',location.pathname)
 }
 function change(b,rotate=false){
  if(!b)return
@@ -256,6 +296,97 @@ function change(b,rotate=false){
  board.settle();save();refresh()
 }
 let drag=null
+const traceColors=['#64e4ff','#ffbf6a','#d69aff']
+function modeSet(m){
+ mode=m;rect=null;anchor=null;spin=false;hover=null
+ if(m!=='edit')playing=false
+ if(['select','paste'].includes(m))stacked=false
+ refresh()
+}
+function editorUI(){
+ for(const [id,en,sp] of [['select','Select','Seleccionar'],['copy','Copy','Copiar'],['paste','Paste','Pegar'],['cut','Cut','Cortar'],['mirror','Mirror','Reflejar'],['cancel','Done','Salir'],['stamp','Place','Colocar'],['flat','Top','Planta'],['orbit','Orbit','Órbita'],['projects','Projects','Proyectos'],['palette','Components','Piezas'],['pin','Pin trace','Fijar señal'],['all','3D','3D']])$(id).textContent=tr(en,sp)
+ $('all').classList.toggle('active',stacked);$('select').classList.toggle('active',mode==='select')
+ $('orbit').classList.toggle('active',mode==='orbit');$('auto').classList.toggle('active',spin)
+ $('gap').hidden=!stacked;$('gap').title=tr('Layer spacing','Separación de capas')
+ $('paste').disabled=!clip;$('pin').disabled=!selected
+ $('copy').hidden=$('cut').hidden=mode!=='select';$('copy').disabled=$('cut').disabled=!rect
+ $('mirror').hidden=$('stamp').hidden=mode!=='paste'
+ $('stamp').disabled=!anchor||!clip||!canStamp(board,clip,anchor)
+ $('cancel').hidden=mode==='edit'
+ $('level').textContent=stacked?tr('All layers','Todas'):tr('Layer ','Capa ')+layer
+ $('hint').textContent=mode==='paste'?tr('Tap to preview · R rotates','Toca para previsualizar · R gira'):mode==='select'?tr('Drag a rectangle','Arrastra un rectángulo'):mode==='orbit'?tr('Drag to orbit · Shift to pan','Arrastra para girar · Mayús para mover'):stacked?tr('Drag to orbit · Click to inspect','Arrastra para girar · Clic para inspeccionar'):tool?names()[tool]:tr('Click to interact · Drag to orbit','Clic para usar · Arrastra para girar')
+ $('stage').classList.toggle('moving',mode==='orbit'||stacked)
+ $('scopeLabel').textContent=tr('Signals · 64 ticks','Señales · 64 ticks')
+ $('tips').textContent=tr('Select an area, copy it and rotate the preview with R. Use 3D to view every layer.','Selecciona un área, cópiala y gira la vista previa con R. Usa 3D para ver todas las capas.')
+}
+function traces(){
+ const c=$('scope').getContext('2d'),slots= pins.length?pins:selected?[selected]:[]
+ c.clearRect(0,0,400,168)
+ const periods=[]
+ let row=168/Math.max(1,slots.length)
+ c.fillStyle='#212939';for(let i=0;i<400;i+=25)c.fillRect(i,0,1,168)
+ slots.forEach((a,i)=>{
+  const top=i*row,base=top+row-9
+  c.fillStyle='#243042';c.fillRect(0,base,400,1)
+  c.strokeStyle=traceColors[i];c.lineWidth=3;c.beginPath()
+  let prev;const samples=[]
+  for(let n=0;n<64;n++){
+   const f=frames[cursor-63+n];if(!f)continue
+   const power=f.cells.get(key(...a))?.p||0,x=n*6.25,y=base-power*(row-18)/15
+   samples.push(power)
+   if(prev!==undefined)c.lineTo(x,prev)
+   c.lineTo(x,y);c.lineTo(x+6.25,y);prev=y
+  }
+  c.stroke()
+  const period=pulsePeriod(samples);periods.push(period?period+' t':'—')
+ })
+ const channels=$('channels')
+ if(channels.children.length!==pins.length){
+  channels.innerHTML=pins.map((_,i)=>'<button style="color:'+traceColors[i]+'"></button>').join('')
+  Array.from(channels.children).forEach((el,i)=>el.onclick=()=>{pins.splice(i,1);refresh()})
+ }
+ Array.from(channels.children).forEach((el,i)=>{
+  const a=pins[i];el.textContent='ABC'[i]+'  '+a.join(',')+'  ·  '+(board.get(...a)?.p||0)+'  ·  '+periods[i]+'  ×'
+ })
+ $('period').textContent=tr('Period','Periodo')+'  '+(periods.join(' / ')||'—')
+}
+$('pin').onclick=()=>{
+ if(!selected)return
+ let idx=pins.findIndex(a=>String(a)===String(selected))
+ if(idx>=0)pins.splice(idx,1)
+ else if(pins.length<3)pins.push(selected.slice())
+ else return toast(tr('Remove a trace first','Quita primero una señal'))
+ refresh()
+}
+function copyArea(cut){
+ if(!rect)return
+ const data=capture(board,...rect)
+ if(!data)return toast(tr('Include the whole piston','Incluye el pistón entero'))
+ if(!data.parts.length)return toast(tr('Empty selection','Selección vacía'))
+ clip=data
+ if(cut){
+  remember();const [[x,y,z],[u,v]]=rect
+  for(let a of data.parts)board.cells.delete(key(Math.min(x,u)+a.x,Math.min(y,v)+a.y,z))
+  board.settle();demo=6;save()
+ }
+ modeSet('paste')
+}
+function place(){
+ if(!anchor||!clip)return
+ if(!canStamp(board,clip,anchor))return toast(tr('Needs clear space','Falta espacio libre'))
+ remember();stamp(board,clip,anchor);selected=anchor.slice();demo=6;save();anchor=null;refresh()
+}
+$('copy').onclick=()=>copyArea(false);$('cut').onclick=()=>copyArea(true)
+$('stamp').onclick=place
+$('select').onclick=()=>modeSet(mode==='select'?'edit':'select')
+$('paste').onclick=()=>{if(clip)modeSet('paste')}
+$('mirror').onclick=()=>{if(clip){clip=transformClip(clip,true);refresh()}}
+$('cancel').onclick=()=>choose(0)
+$('orbit').onclick=()=>modeSet(mode==='orbit'?'edit':'orbit')
+$('all').onclick=()=>{stacked=!stacked;mode='edit';tool=0;choose(0);home()}
+$('flat').onclick=()=>{stacked=false;choose(0);home();yaw=0;pitch=Math.PI/2;draw()}
+$('auto').onclick=()=>{spin=!spin;editorUI();draw()}
+$('gap').oninput=e=>{gap=+e.target.value;draw()}
 function paint(cell){
  if(!cell)return
  let [x,y,z]=cell,kind=drag.erase?'erase':types[tool]
@@ -274,29 +405,48 @@ function paint(cell){
 canvas.oncontextmenu=e=>e.preventDefault()
 canvas.onpointerdown=e=>{
  if(drag)return
- canvas.setPointerCapture(e.pointerId)
- const cell=pick(e);let erase=e.button===2||tool===10
- drag={id:e.pointerId,x:e.clientX,y:e.clientY,a:panX,b:panY,erase,pan:e.shiftKey||e.button===1||!cell}
+ canvas.setPointerCapture(e.pointerId);spin=false
+ const cell=pick(e),erase=e.button===2||tool===10
+ drag={id:e.pointerId,x:e.clientX,y:e.clientY,a:panX,b:panY,erase,pan:e.shiftKey||e.button===1,theta:yaw,phi:pitch,cell}
  if(drag.pan)return
- if(!erase&&tool===0){selected=cell;signals=[];change(current());refresh()}
+ if(mode==='orbit'||stacked||(!erase&&tool===0&&mode==='edit'))drag.orbit=true
+ else if(mode==='select'){if(cell)rect=[cell,cell];drag.select=true}
+ else if(mode==='paste'){anchor=cell;drag.preview=true}
+ else if(!cell)drag.pan=true
  else paint(cell)
+ editorUI();draw()
 }
 canvas.onpointermove=e=>{
- hover=pick(e)
+ const cell=pick(e)
+ hover=cell
  if(drag&&drag.id===e.pointerId){
-  if(drag.pan){panX=drag.a+e.clientX-drag.x;panY=drag.b+e.clientY-drag.y}
+  let dx=e.clientX-drag.x,dy=e.clientY-drag.y
+  if(drag.pan){panX=drag.a+dx;panY=drag.b+dy}
+  else if(drag.orbit){
+   if(Math.hypot(dx,dy)>4)drag.moved=true
+   if(drag.moved){yaw=drag.theta+dx*.009;pitch=clamp(drag.phi+dy*.006,.22,Math.PI/2);hover=null}
+  }else if(drag.select){if(cell&&rect)rect[1]=cell}
+  else if(drag.preview){anchor=cell;editorUI()}
   else if(drag.erase||tool===1)paint(hover)
  }
  draw()
 }
 canvas.onpointerleave=()=>{hover=null;draw()}
-canvas.onpointerup=canvas.onlostpointercapture=canvas.onpointercancel=e=>{if(drag?.id===e.pointerId)drag=null}
-function home(){panX=panY=view=0;zoom=1;refresh()}
-function scale(f){zoom=Math.max(.55,Math.min(4,zoom*f));draw()}
+canvas.onpointerup=e=>{
+ if(drag?.id!==e.pointerId)return
+ const {cell,orbit,moved}=drag;drag=null
+ if(cell&&orbit&&!moved&&mode==='edit'){
+  selected=cell;layer=cell[2];signals=[];if(!stacked)change(current())
+ }
+ refresh()
+}
+canvas.onlostpointercapture=canvas.onpointercancel=e=>{if(drag?.id===e.pointerId)drag=null}
+function home(){panX=panY=view=0;zoom=1;yaw=.57;pitch=stacked?.51:.64;spin=false;refresh()}
+function scale(f){zoom=clamp(zoom*f,.45,5);draw()}
 canvas.onwheel=e=>{e.preventDefault();scale(Math.exp(-e.deltaY*.001))}
 $('in').onclick=()=>scale(1.2);$('out').onclick=()=>scale(1/1.2);$('fit').onclick=home
-$('rotate').onclick=()=>{dir=(dir+1)%4;refresh()}
-$('turn').onclick=()=>{view=(view+1)%4;refresh()}
+$('rotate').onclick=()=>{if(mode==='paste'&&clip)clip=transformClip(clip);else dir=(dir+1)%4;refresh()}
+$('turn').onclick=()=>{spin=false;yaw+=Math.PI/2;refresh()}
 $('labels').onclick=()=>{$('labels').classList.toggle('active',labels=!labels);draw()}
 $('flip').onclick=()=>change(current(),true);$('delay').onclick=()=>change(current())
 $('undo').onclick=()=>restore(historyBack,future);$('redo').onclick=()=>restore(future,historyBack)
@@ -316,17 +466,23 @@ function step(){
  timeline();inspect(true);draw()
 }
 $('step').onclick=()=>{playing=false;step();refresh()}
-for(let id of ['up','down'])$(id).onclick=()=>{layer+=id==='up'?1:-1;selected=null;signals=[];refresh()}
+for(let id of ['up','down'])$(id).onclick=()=>{layer+=id==='up'?1:-1;stacked=false;selected=null;rect=null;anchor=null;signals=[];refresh()}
 $('examples').onchange=e=>{remember();let i=+e.target.value;load(example(i),i)}
 $('lang').onclick=()=>{es=!es;try{localStorage.setItem('rs.lang',es?'es':'en')}catch{}ui()}
 window.onkeydown=e=>{
  if($('modal').open||e.target.tagName==='SELECT')return
  let k=e.key.toLowerCase()
  if(e.ctrlKey||e.metaKey){
+  if(k==='c'&&rect){e.preventDefault();copyArea(false)}
+  if(k==='x'&&rect){e.preventDefault();copyArea(true)}
+  if(k==='v'&&clip){e.preventDefault();modeSet('paste')}
   if(k==='z'||k==='y'){e.preventDefault();$(k==='y'||e.shiftKey?'redo':'undo').click()}
   return
  }
  if(/^[0-9]$/.test(k))choose(+k)
+ if(k==='s')$('select').click()
+ if(k==='m'&&mode==='paste')$('mirror').click()
+ if(k==='enter'&&mode==='paste'){e.preventDefault();place()}
  if(k==='x')choose(10)
  if(k==='r')$('rotate').click()
  if(k===' '){e.preventDefault();$('play').click()}
@@ -339,10 +495,10 @@ function toast(message){clearTimeout(timer);$('toast').hidden=false;$('toast').t
 function dialog(title,html){$('modalTitle').textContent=title;$('body').innerHTML=html;$('modal').showModal()}
 $('close').onclick=()=>$('modal').close()
 $('help').onclick=()=>dialog('Redstone Studio',es?
- '<p><b>01 · Prueba</b> Elige Puerta AND y toca una palanca con Usar. La lámpara recibe señal solo cuando ambas palancas están activas y se han propagado los cambios.</p><p><b>02 · Construye</b> Elige Lienzo vacío. Coloca una palanca, arrastra polvo desde la celda contigua y coloca una lámpara al final. Puedes deshacer los cambios con Ctrl + Z.</p><p><b>03 · Inspecciona</b> Toca 15 para ver niveles. Con Usar, pulsa un repetidor para cambiar el retardo o un comparador para alternar el modo. R orienta la siguiente pieza. Paso avanza un tick.</p><p>Las vías enlazan capas contiguas. Los componentes funcionan sobre una cuadrícula idealizada. Los pistones desplazan hasta 12 bloques móviles por capa. Usa la barra inferior para retroceder hasta 128 ticks. Selecciona una celda y pulsa Parar al cambiar para detener el circuito cuando cambie su señal o bloque. No se simulan cuasiconectividad ni el orden de actualizaciones de Minecraft.</p>':
- '<p><b>01 · Try</b> Pick AND gate and toggle a lever with Interact. The lamp receives power only when both inputs are on after propagation.</p><p><b>02 · Build</b> Choose Blank board. Place a lever, drag dust from the adjacent cell and add a lamp at the end. Ctrl + Z undoes changes.</p><p><b>03 · Inspect</b> Press 15 for levels. In Interact, click a repeater to change delay or a comparator to switch mode. R aims the next component. Step advances one tick.</p><p>Vias connect adjacent layers. Pistons move up to 12 payload blocks per layer. Scrub up to 128 ticks with the slider. Select a cell and choose Break on change to stop on signal or block changes. This grid does not simulate quasi-connectivity or Minecraft update order.</p>')
+ '<p><b>3D</b> Arrastra para girar, usa la rueda para acercar y Mayús + arrastrar para mover. Toca una pieza en 3D para elegir su altura y pulsa 3D de nuevo para editar esa capa. En Planta puedes seleccionar un rectángulo con S, copiar con Ctrl+C, girar con R y reflejar con M. Toca la esquina de destino y confirma con Colocar. Fija hasta tres señales en el gráfico.</p><p><b>01 · Prueba</b> Elige Puerta AND y toca una palanca con Usar. La lámpara recibe señal solo cuando ambas palancas están activas y se han propagado los cambios.</p><p><b>02 · Construye</b> Elige Lienzo vacío. Coloca una palanca, arrastra polvo desde la celda contigua y coloca una lámpara al final. Puedes deshacer los cambios con Ctrl + Z.</p><p><b>03 · Inspecciona</b> Toca 15 para ver niveles. Con Usar, pulsa un repetidor para cambiar el retardo o un comparador para alternar el modo. R orienta la siguiente pieza. Paso avanza un tick.</p><p>Las vías enlazan capas contiguas. Los componentes funcionan sobre una cuadrícula idealizada. Los pistones desplazan hasta 12 bloques móviles por capa. Usa la barra inferior para retroceder hasta 128 ticks. Selecciona una celda y pulsa Parar al cambiar para detener el circuito cuando cambie su señal o bloque. No se simulan cuasiconectividad ni el orden de actualizaciones de Minecraft.</p>':
+ '<p><b>3D</b> Drag to orbit, scroll to zoom, Shift + drag to pan. Inspect a part in 3D, then exit 3D to edit its layer. In Top view use S to select a rectangle, Ctrl+C to copy, R to rotate and M to mirror. Tap a destination corner and confirm with Place. Pin up to three signals in the graph.</p><p><b>01 · Try</b> Pick AND gate and toggle a lever with Interact. The lamp receives power only when both inputs are on after propagation.</p><p><b>02 · Build</b> Choose Blank board. Place a lever, drag dust from the adjacent cell and add a lamp at the end. Ctrl + Z undoes changes.</p><p><b>03 · Inspect</b> Press 15 for levels. In Interact, click a repeater to change delay or a comparator to switch mode. R aims the next component. Step advances one tick.</p><p>Vias connect adjacent layers. Pistons move up to 12 payload blocks per layer. Scrub up to 128 ticks with the slider. Select a cell and choose Break on change to stop on signal or block changes. This grid does not simulate quasi-connectivity or Minecraft update order.</p>')
 $('share').onclick=async()=>{
- const url=location.href.split('#')[0]+'#'+board.encode()
+ const url=location.href.split(/[?#]/)[0]+'#'+board.encode()
  try{await navigator.clipboard.writeText(url);toast(tr('Circuit link copied','Enlace copiado'))}
  catch{dialog(tr('Copy link','Copiar enlace'),'<input readonly id="link">');$('link').value=url;$('link').select()}
 }
@@ -361,19 +517,49 @@ $('upload').onchange=async e=>{
  catch{toast(tr('Invalid circuit','Circuito no válido'))}
  e.target.value=''
 }
+function projects(){
+ const id='rs.projects.v1'
+ let list=[]
+ try{list=JSON.parse(localStorage.getItem(id)||'[]');if(!Array.isArray(list))throw Error()}catch{return toast(tr('Storage unavailable','Almacenamiento no disponible'))}
+ dialog(tr('My projects','Mis proyectos'),'<p>'+tr('Named copies in this browser. Export JSON to keep a backup.','Copias con nombre en este navegador. Exporta JSON para conservar una copia.')+'</p><form id="newProject"><input required maxlength="45" id="projectName" placeholder="'+tr('Project name','Nombre del proyecto')+'"><button class="hot">'+tr('Save a copy','Guardar copia')+'</button></form><section id="projectList"></section>')
+ function persist(next){
+  try{localStorage.setItem(id,JSON.stringify(next));list=next;render()}
+  catch{$('projectList').textContent=tr('Storage full. Export JSON.','Sin espacio. Exporta JSON.')}
+ }
+ function render(){
+  const target=$('projectList');target.replaceChildren()
+  list.forEach((v,i)=>{
+   const row=document.createElement('div'),open=document.createElement('button'),remove=document.createElement('button')
+   open.textContent=v.name;remove.textContent='×';remove.title=tr('Delete','Eliminar')
+   open.onclick=()=>{try{const c=Circuit.decode(v.code);remember();load(c);$('modal').close()}catch{open.textContent=tr('Invalid circuit','Circuito no válido')}}
+   remove.onclick=()=>{if(confirm(tr('Delete this copy? ','¿Eliminar esta copia? ')+v.name))persist(list.filter((_,k)=>k!==i))}
+   row.append(open,remove);target.append(row)
+  })
+ }
+ $('newProject').onsubmit=e=>{
+  e.preventDefault();const name=$('projectName').value.trim()
+  if(name){persist([{name,code:board.encode()},...list]);$('projectName').value=''}
+ }
+ render()
+}
+$('projects').onclick=projects
 function start(){
  dir=0;panX=panY=view=0;zoom=1;playing=true
  let code=location.hash.slice(1)
- if(!code)try{code=localStorage.getItem(saveKey)}catch{}
- try{board=Circuit.decode(code);demo=6}catch{board=example(7);demo=7;if(code)toast(tr('Invalid circuit','Circuito no válido'))}
+ const showcase=!code&&new URLSearchParams(location.search).get('demo')==='aurora'
+ if(!code&&!showcase)try{code=localStorage.getItem(saveKey)}catch{}
+ try{board=Circuit.decode(code);demo=6}catch{board=example(10);demo=10;if(code)toast(tr('Invalid circuit','Circuito no válido'))}
+ stacked=demo===10||[...board.cells.values()].some(b=>b.z>0);pins=[];yaw=.57;pitch=stacked?.51:.64;tool=0
  const b=[...board.cells.values()].find(b=>b.t==='lamp'&&b.z===0);selected=b?[b.x,b.y,0]:null;signals=[]
  resetTime();ui();resize()
+ if(showcase&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){spin=true;editorUI()}
 }
 window.onhashchange=()=>{historyBack=[];future=[];layer=0;demo=0;start()}
 window.onresize=resize
 start()
 let last=0
 function frame(ms){
+ if(spin&&ms-lastPaint>=33){yaw+=Math.min(.06,(ms-lastPaint)/1000)*.24;lastPaint=ms;draw()}
  if(playing&&ms-last>=1000/Number($('speed').value)){last=ms;step()}
  requestAnimationFrame(frame)
 }
