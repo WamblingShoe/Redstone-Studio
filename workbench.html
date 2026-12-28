@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="es">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Redstone Studio · Java Workbench</title>
+<meta name="description" content="Build in 3D, inspect redstone signals and export Java Edition layouts as Litematica or structure files.">
+<link rel="stylesheet" href="workbench.css?v=5">
+</head>
+<body>
+<header><div class="brand"><svg viewBox="0 0 34 36" width="32" height="34"><path fill="#fa444f" d="M1 10 17 1 33 10 17 19Z"/><path fill="#ba243a" d="M1 12 16 21 16 35 1 26Z"/><path fill="#7e1b31" d="M18 21 33 12 33 26 18 35Z"/><path fill="#ffe4cf" d="M9 10 17 6 25 10 17 14Z"/></svg>Redstone <b>Studio</b></div>
+<span class="badge">JAVA · 1.20.1</span><select id="demo" aria-label="Circuit"></select>
+<div class="spacer"></div><button id="lang">EN</button><button id="help">?</button><button id="files"></button><button id="share"></button><button class="hot" id="export"></button></header>
+<main>
+<aside id="library"><small id="palTitle"></small><div id="palette"></div></aside>
+<section id="space"><canvas id="scene" aria-label="3D"></canvas>
+<div class="dock" id="top"><button id="undo">↶</button><button id="redo">↷</button><button id="select"></button><button id="paste"></button><button id="orient"></button><button id="numbers">15</button></div>
+<div class="dock" id="cam"><button id="auto">⟳</button><button id="plan"></button><button id="home">⌖</button><button id="minus">−</button><button id="plus">+</button></div>
+<div class="dock" id="clipbar" hidden><span id="dims"></span><button id="copy"></button><button id="cut"></button><button id="turn">↻</button><button id="mirror"></button><button id="place"></button><button id="cancel">×</button></div>
+<div id="status"></div><div id="tip"></div><div id="notice" hidden></div></section>
+<aside id="meter">
+<div class="row"><small id="ins"></small><span id="power"></span></div>
+<h2 id="part"></h2><code id="coords"></code><div id="bars"></div>
+<div id="detail"></div>
+<div class="row"><button id="use"></button><button id="rotate"></button></div>
+<label id="amountWrap" hidden><span id="amountLabel"></span><input id="amount" type="range" min="0" max="15"></label>
+<div class="group"><small id="sig"></small><canvas id="scope" width="408" height="162"></canvas>
+<div id="pins"></div><div class="row"><button id="pin"></button><button id="watch"></button></div></div>
+<div class="group"><div class="row"><small id="slice"></small><code id="height"></code></div><input id="limit" type="range" min="0" max="23" value="23"><button id="list"></button></div>
+<p id="notes"></p></aside></main>
+<footer><button id="play" class="hot"></button><button id="back">◀</button><button id="next">▶</button>
+<select id="speed" aria-label="Game ticks per second"><option value="1">1 t/s</option><option value="5">5 t/s</option><option value="10">10 t/s</option><option value="20" selected>20 t/s</option></select>
+<code id="clock"></code><input type="range" id="time" min="0" max="128" value="0" aria-label="Timeline"><code id="total"></code><a href="https://github.com/WamblingShoe/Redstone-Studio" target="_blank" rel="noopener">☆ GitHub</a></footer>
+<dialog id="modal"><div class="row"><h2 id="title"></h2><button id="close">×</button></div><div id="content"></div></dialog>
+<input hidden id="upload" type="file" accept=".json,.litematic,.nbt">
+<script src="sim.js?v=5"></script><script src="nbt.js?v=5"></script><script src="voxel.js?v=5"></script><script src="workbench.js?v=5"></script>
+</body></html>
