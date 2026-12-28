@@ -49,6 +49,8 @@ function blockState(w,b){
  }
  if(t==='hopper'){a.facing=names[d];a.enabled=String(!b.locked)}
  if(bulb(t)){a.lit=String(on);a.powered=String(!!b.high)}
+ if(door(t)){a.half=n===3?'upper':'lower';a.hinge='left'}
+ if(rail(t)){a.shape=d%2?'north_south':'east_west';if(t!=='rail')a.powered=String(on)}
  if(plate(t)){if(gauge(t))a.power=String(b.power);else a.powered=String(on)}
  if(t==='daylight_detector'){a.inverted=String(on);a.power=String(b.power)}
  if(t==='cake')a.bites=String(n)
@@ -188,6 +190,11 @@ function fromSchematic(data){
   if(t==='redstone_wall_torch'){t='redstone_torch';f=d;d=0}
   if(!kinds.includes(t)||!available(version,t)){missing.add(t);continue}
   if((modelOnly(t)||falling(t))&&(tile||Object.keys(a).length))throw Error(t+' · unsupported state / NBT')
+  if(door(t)){if(a.hinge==='right')throw Error('right hinge');n=a.half==='upper'?3:2}
+  if(rail(t)){
+   if(a.shape&&!['east_west','north_south'].includes(a.shape))throw Error('straight rails only')
+   d=a.shape==='east_west'?0:1;on=a.powered==='true'
+  }
   if(plate(t)){on=a.powered==='true'||Number(a.power)>0;n=Number(a.power)||1}
   if(t==='cake')n=Number(a.bites||0)
   if(t==='composter'||t==='water_cauldron'||t==='powder_snow_cauldron')n=Number(a.level??defaultN(t))

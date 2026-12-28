@@ -52,7 +52,7 @@ function testPulse(source,input,outputs,start,width,duration){
 function bill(w){
  const parts=new Map(),goods=items.map(()=>0)
  for(const b of w.cells.values()){
-  if(b.t!=='piston_head')parts.set(b.t,(parts.get(b.t)||0)+1)
+  if(b.t!=='piston_head'&&!(door(b.t)&&b.n===3))parts.set(b.t,(parts.get(b.t)||0)+1)
   for(const s of b.slots||[])if(s)goods[itemId(s)]+=units(s)
  }
  return [...[...parts].map(([t,n])=>[t,n,64,'block']),...goods.flatMap((n,i)=>n?[[items[i],n,limitOf(i),'item']]:[])]

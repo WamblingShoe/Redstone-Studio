@@ -27,7 +27,9 @@ function resize(){
  let r=cv.getBoundingClientRect(),d=Math.min(devicePixelRatio,1.8)
  W=r.width;H=r.height;cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0)
 }
-function texture(id){
+function texture(id,face=4){
+ const external=packFace(id,face)
+ if(external)return external
  if(mat.has(id))return mat.get(id)
  let a=document.createElement('canvas');a.width=a.height=16;const g=a.getContext('2d')
  let seed=903
@@ -35,11 +37,11 @@ function texture(id){
  function rect(x,y,w,h,col){g.fillStyle=col;g.fillRect(x,y,w,h)}
  function rim(r,c){rect(r,r,16-r*2,16-r*2,c)}
  const palette={sulfur:'#d9b444',cinnabar:'#ae4743',snow_bricks:'#deefff',hopper:'#414959',copper_bulb:'#cb7046',bulbOn:'#fb9652',stone:'#999faa',obsidian:'#392f52',white_wool:'#edeadd',red_wool:'#c44243',cyan_wool:'#238c9b',redstone_block:'#c7202f',glass:'#95d8fa35',slime_block:'#78d871',honey_block:'#f5ad3c',barrel:'#986139',target:'#f4daba',lamp:'#472f27',lit:'#783e21',case:'#626c7c',front:'#b57b49',green:'#73ac50',sensor:'#798392',back:'#4c5462',wood:'#b5773c',board:'#ddd5ca',metal:'#48505c',tip:'#ffb380',dark:'#76212e',pin:'#ff482f',pad:'#edbc67'}
- if(modelOnly(id)){
+ if(extraKind(id)){
   for(const c of id)seed=Math.imul(seed^c.charCodeAt(0),16777619)>>>0
   const tones={light_blue:'71bfe8',light_gray:'b8b8b4',dark_oak:'533720',white:'eceae5',black:'282733',red:'be3930',blue:'394aa0',purple:'8046b8',green:'556e29',orange:'e47f29',pink:'e998b7',lime:'85c63c',yellow:'f4c73e',magenta:'bd52b2',brown:'825239',cyan:'227c89',gray:'626875',oak:'bd965e',spruce:'795333',birch:'e1d39c',jungle:'b87854',cherry:'efb8b8',mangrove:'853a39',bamboo:'d6b458',acacia:'bb5f39',warped:'368e80',crimson:'802f54',diamond:'4cddcd',emerald:'32c968',copper:'ce794f',gold:'f3cd4a',iron:'d5ceca',lapis:'37589d',coal:'252632',netherite:'534951',quartz:'eae1d8',deepslate:'454958',sand:'e5d7a1',sandstone:'e4ceb0',stone:'939799',cobblestone:'85868a',dirt:'865837',grass:'78a844',bricks:'ab5a46',water:'4786ce',lava:'ed631c',leaves:'569844',ice:'91caee',snow:'eaf6ff',sculk:'13494b',obsidian:'432752',nether:'633233',tuff:'72837d',sulfur:'e4bf49',cinnabar:'ad483e'}
   const k=Object.keys(tones).find(k=>('_'+id+'_').includes('_'+k+'_'))
-  const color=/oxidized/.test(id)?'#49a48d':/weathered/.test(id)?'#77a08a':/leaves/.test(id)?'#639345':k?'#'+tones[k]:'hsl('+seed%360+' 23% 46%)'
+  const color=id==='grass_block'?'#6c9c42':id==='tnt'?'#d44532':id==='bookshelf'?'#a56d49':id==='glowstone'?'#f7b947':id.includes('prismarine')?'#5ea59a':id.includes('amethyst')?'#a373d3':id.includes('mud')?'#655143':id.includes('basalt')?'#515164':id.includes('sandstone')?'#debe88':id.includes('redstone')?'#df3232':/^trapped_chest$|^chest$/.test(id)?'#be803a':id==='ender_chest'?'#21535a':/dropper|dispenser|furnace|piston|anvil|cauldron|bedrock/.test(id)?'#565968':/note_block|composter|jukebox/.test(id)?'#8f5331':/oxidized/.test(id)?'#49a48d':/weathered/.test(id)?'#77a08a':/leaves/.test(id)?'#639345':k?'#'+tones[k]:'hsl('+seed%360+' 23% 46%)'
   const ore=id.endsWith('_ore')
   rim(0,ore?id.startsWith('deepslate')?'#434650':'#84858c':color)
   if(/glass|^water$/.test(id)){g.clearRect(1,1,14,14);g.globalAlpha=.38;rim(1,color);g.globalAlpha=1}
@@ -48,6 +50,24 @@ function texture(id){
   if(/brick|planks|tiles/.test(id))for(let y=3;y<16;y+=4){rect(0,y,16,1,'#15141c57');for(let x=y%8;x<16;x+=8)rect(x,y-3,1,3,'#15141c57')}
   if(/_log$|_wood$/.test(id))for(let x=0;x<16;x+=3)rect(x,0,1,16,'#2d16094d')
   if(/_block$/.test(id)){rect(0,0,16,1,'#ffffff45');rect(0,0,1,16,'#ffffff30');rect(0,15,16,1,'#00000035')}
+  if(/_trapdoor$|_door$/.test(id)){
+   for(let x of [2,9])for(let y of [2,9]){rect(x,y,5,5,'#110e244a');rect(x+1,y+1,4,4,'#ffffff25')}
+   rect(12,7,2,2,'#191526')
+  }
+  if(id==='tnt'){rect(0,5,16,6,'#fae3c2');for(let x of [1,6,11]){rect(x,6,4,1,'#362329');rect(x+1,7,2,3,'#362329')}}
+  if(id==='bookshelf')for(const y of [1,9])for(let x=1;x<16;x+=3)rect(x,y,2,6,['#446079','#a53334','#f3c464','#407651'][~~(rnd()*4)])
+  if(/cobblestone|bedrock/.test(id))for(let j=0;j<20;j++)rect(~~(rnd()*16),~~(rnd()*16),4,3,'#0e0e1e4a')
+  if(/torch|lantern|glowstone|light$/.test(id))for(let j=0;j<18;j++)rect(~~(rnd()*16),~~(rnd()*16),2,3,'#ffec95a1')
+  if(chest(id)){rim(0,'#2a1816');rim(1,color);rect(0,5,16,2,'#34272a');rect(6,4,4,5,id==='trapped_chest'?'#f65044':'#d7e2e8');rect(7,6,2,2,'#493338')}
+  if(boxStore(id)){rect(0,9,16,2,'#0e122c78');rect(4,8,8,4,color);rect(5,9,6,2,'#0f183359')}
+  if(dispenser(id)||id.endsWith('furnace')){rim(1,'#737883');rim(3,'#414450');rect(5,6,6,5,'#161b25');rect(6,5,4,1,'#151826');if(id==='dropper')rect(5,10,6,2,'#a4a8ae')}
+  if(id==='note_block'||id==='jukebox'){rim(1,'#482631');rim(2,color);for(let x=3;x<14;x+=3)for(let y=3;y<14;y+=3)rect(x,y,2,2,'#432024')}
+  if(id==='daylight_detector'){rim(0,'#714937');for(let x of [1,6,11])for(let y of [1,6,11])rect(x,y,4,4,'#f8eaca')}
+  if(id==='cake'){rim(0,'#efca96');rect(0,0,16,8,'#fff2e4');for(let x of [1,6,12])rect(x,2+x%3,2,2,'#be3956')}
+  if(/rail$/.test(id)){rim(0,'#322832');for(let y of [1,6,11])rect(0,y,16,3,'#af7647');for(let x of [2,11])rect(x,0,3,16,id==='powered_rail'?'#ffd558':'#c6c5cc')}
+  if(/_terracotta$/.test(id))rim(0,'#692d2140')
+  if(id.includes('glazed_'))for(let j=0;j<16;j++){rect(j,j,3,2,'#fff8df65');rect(15-j,j,2,2,'#26144460')}
+  if(bulb(id)){rim(1,'#53382f');rim(2,color);for(let x of [3,9])for(let y of [3,9])rect(x,y,4,4,'#53302cc4')}
  }else rim(0,palette[id]||id)
  if(id==='hopper'){rim(1,'#858da2');rim(3,'#363e50');rim(5,'#182233')}
  if(id==='snow_bricks'){
@@ -109,7 +129,7 @@ function cube(p,size,tex,b){
   let [o,u,,v]=points
   ctx.save()
   ctx.transform((u[0]-o[0])/16,(u[1]-o[1])/16,(v[0]-o[0])/16,(v[1]-o[1])/16,o[0],o[1])
-  ctx.imageSmoothingEnabled=false;ctx.drawImage(texture(id),0,0,16.04,16.04)
+  ctx.imageSmoothingEnabled=false;ctx.drawImage(texture(id,d),0,0,16.04,16.04)
   if(d!==4&&id!=='glass'){ctx.fillStyle=d===5?'#10142291':d%2?'#131a324a':'#0d132423';ctx.fillRect(0,0,16,16)}
   ctx.restore()
   path(points,null,'#12192b30',.65)
@@ -160,7 +180,7 @@ function drawBlock(b,p=b.p){
   torchModel(f===4?base:vec(top(.24),opp(f),.29),f===4?.65:.47,!!power)
  }else if(switcher(t)){
   const a=vec(p,opp(f),.42)
-  box(a,axis(f,.42,t==='lever'?.57:.32,t==='lever'?.16:b.on?.06:.16),'stone')
+  box(a,axis(f,.42,t==='lever'?.57:.32,t==='lever'?.16:b.on?.06:.16),t==='lever'||t==='stone_button'?'stone':t)
   if(t==='lever'){
    const k=f>=4?d:4
    for(let j=1;j<=5;j++)box(vec(vec(a,f,j*.105),k,(b.on?-1:1)*j*.052),[.124,.126,.124],j===5?'metal':'wood')
@@ -190,20 +210,76 @@ function drawBlock(b,p=b.p){
   box(vec(vec(p,5,.36),d,d===5?0:.25),d===5?[.28,.28,.28]:axis(d,.28,.28,.5),'metal')
   box(vec(p,4,.28),[1,.44,1],k=>k===4?'hopper':'case')
   box(vec(p,4,.11),[1.01,.07,1.01],'metal')
- }else if(t==='copper_bulb'){
-  if(b.on)glow(p,'#ffb25588',1.65)
-  box(p,[1,1,1],b.on?'bulbOn':'copper_bulb')
+ }else if(bulb(t)){
+  if(b.on)glow(p,'#ffb25588',.55+brightness(t)*.075)
+  box(p,[1,1,1],b.on?materialPack.has(t+'_lit')?t+'_lit':'bulbOn':t)
+  if(b.on&&t!=='copper_bulb')box(top(.5),[1.012,.12,1.012],t)
   if(b.high)box(vec(p,4,.505),[.18,.018,.18],'pin')
  }else if(t==='redstone_lamp'){
   if(b.lit)glow(p,'#ffad385e',1.45)
   box(p,[1,1,1],b.lit?'lit':'lamp')
   if(b.lit)glow(p,'#ffbc4c55',1.15)
- }else if(t.endsWith('_stairs')){
-  box(vec(p,5,.25),[1,.5,1],t);box(vec(vec(p,4,.25),3,.25),[1,.5,.5],t)
+ }else if(plate(t)){
+  box(top(b.on?.02:.04),[.9,b.on?.04:.08,.9],t)
+  if(b.on)glow(top(.09),'#ff4a4155',.8)
+ }else if(t==='grass_block'){
+  box(top(.39),[1,.78,1],'dirt');box(top(.89),[1,.22,1],t)
+ }else if(t==='daylight_detector'){
+  box(top(.19),[1,.38,1],k=>k===4?t:'wood')
+  if(b.on)box(top(.39),[.7,.02,.7],'#58649a')
+ }else if(chest(t)){
+  box(top(.34),[.89,.68,.89],t)
+  if(b.on)box(vec(top(.84),opp(d),.33),axis(d,.89,.53,.2),t)
+  else box(top(.765),[.9,.19,.9],t)
+  box(vec(top(.58),d,.455),axis(d,.14,.21,.065),t==='trapped_chest'?'pin':'metal')
+ }else if(dispenser(t)){
+  box(p,[1,1,1],k=>k===d?t:'case')
+  box(vec(p,d,.505),axis(d,.32,.28,.014),b.fired!==undefined&&world.tick-b.fired<3?'pin':'#1a1b22')
+ }else if(t==='note_block'){
+  box(p,[1,1,1],t)
+  if(b.played!==undefined&&world.tick-b.played<6)glow(top(1.15),'#81f1cd99',.65)
+ }else if(rail(t)){
+  box(top(.025),[.97,.05,.97],'wood')
+  for(let side of [(d+1)%4,(d+3)%4])box(vec(top(.075),side,.29),axis(d,.11,.08,1),t==='rail'?'board':b.on?'pin':t==='powered_rail'?'pad':'metal')
+  if(b.on)glow(top(.09),'#ff4a4144',.66)
+ }else if(door(t)){
+  const dir=b.on?(d+1)%4:d
+  box(vec(p,opp(dir),.406),axis(dir,1,1,.188),t)
+  if(n!==3)box(vec(vec(top(.86),opp(dir),.29),(dir+1)%4,.31),[.11,.12,.11],'pad')
+ }else if(hatch(t)){
+  if(t.endsWith('_trapdoor')){
+   if(b.on)box(vec(p,opp(d),.406),axis(d,1,1,.188),t)
+   else box(top(.094),[1,.188,1],t)
+  }else for(const side of [(d+1)%4,(d+3)%4]){
+   const edge=vec(p,side,.425)
+   box(edge,axis(d,.15,1,.2),t)
+   for(const h of [.4,.8])box(vec(vec(vec(top(h),side,.425),b.on?d:opp(side),.21),4,0),axis(d,b.on?.1:.46,.14,b.on?.46:.1),t)
+  }
+ }else if(t==='composter'||t.endsWith('cauldron')){
+  box(top(.1),[1,.2,1],t)
+  const fill=t==='cauldron'?0:t==='lava_cauldron'?1:t==='composter'?n/8:n/3
+  if(fill)box(top(.21+.7*fill),[.8,.04,.8],t==='composter'?'dirt':t.split('_')[0])
+  for(const k of SIDES)box(vec(p,k,.435),axis(k,1,1,.13),t)
+ }else if(t==='cake'){
+  box(vec(top(.24),0,n/16),[.875-n/8,.48,.875],t)
+ }else if(stairs(t)){
+  box(top(.25),[1,.5,1],t);box(vec(top(.75),d,.25),axis(d,1,.5,.5),t)
  }else if(t.endsWith('_slab'))box(vec(p,5,.25),[1,.5,1],t)
  else if(/_carpet$|_pressure_plate$|rail$/.test(t))box(vec(p,5,.46),[1,.08,1],t)
  else if(/_pane$|_door$|^iron_bars$/.test(t))box(p,[1,1,.14],t)
- else if(t.endsWith('_fence'))box(p,[.36,1,.36],t)
+ else if(t.endsWith('_fence')||t.endsWith('_wall')){
+  const w=t.endsWith('_fence')?.28:.5
+  box(p,[w,1,w],t)
+  for(const k of SIDES){
+   const a=world.near(b,k)?.t
+   if(full(a)||a?.endsWith('_fence')||a?.endsWith('_wall')||hatch(a))for(const h of [.36,.76])box(vec(top(h),k,.3),axis(k,w*.72,w*.65,.4),t)
+  }
+ }
+ else if(/_sapling$|_tulip$|_orchid$|^poppy$|^dandelion$|^allium$|_bush$|^fern$|_grass$/.test(t)){
+  box(top(.28),[.08,.56,.08],'#44773e')
+  for(const k of SIDES)box(vec(top(.26),k,.13),axis(k,.13,.09,.26),'#69a04d')
+  box(top(.61),[.39,.31,.39],t)
+ }
  else box(p,[1,1,1],t)
 }
 function scene(phase=0){

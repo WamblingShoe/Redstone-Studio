@@ -2,6 +2,12 @@
 
 Objetivo de Ángel: construir en un mundo 3D sin capas y probar mecanismos trasladables a Minecraft Java, sin componentes inventados. Trabajo autorizado en WamblingShoe/Redstone-Studio con GitHub Pages sobre main. Rama de seguridad archive/aurora-4.1, commit 5dd03df475e6b9b76cc57c0c4cd1167e2fc4e605. No sobrescribir guardados antiguos redstone.v1 ni rs.projects.v1. No publicar recursos del juego. El perfil predeterminado ahora es Java 26.4.1 (5141). No asegurar paridad sin comprobar en el juego.
 
+## Studio 11 · materiales y familias de bloques
+
+Punto intermedio 665bc48 y cambios posteriores en Git. La caché actual es v11. En 26.4.1 hay 279 tipos de taller con soporte parcial, 1.026 maquetas y seis estados técnicos. Conservar coreKinds para los guardados originales y extraKind para los ID de texto. Las puertas nuevas usan n=2 y n=3 para las dos mitades. Los usuarios de puertas antiguas de una celda deben recolocarlas. El campo edges conserva la detección de flancos y el retraso de los soltadores. Los ejemplos 13 y 14 permiten comprobar el cofre, puerta, placa, compostador y raíles.
+
+Pruebas locales superadas con Node 24. Ejecutar node mechanics-test.cjs, node ui-test.cjs, node check.cjs y node catalog-test.cjs. Incluyen pruebas del archivo ZIP con decodificador simulado, ciclos de guardado y lectura, circuitos de ejemplo, transferencias y dibujos sobre canvas simulado. No confundir con verificar las mecánicas dentro de Java. textures.js lee PNG locales del usuario sin enviar ni ejecutar el archivo. Falta probar paquetes reales, modelos con caras especiales e imágenes animadas. Faltan fluidos, entidades, dispensación física, raíles curvos, cofres dobles, recetas y otras mecánicas. Próximo paso recomendado, contrastar los ejemplos con un mundo de pruebas y añadir pruebas de cada nueva familia antes de cambiar su categoría.
+
 ## Studio 10 · catálogo Java
 
 Checkpoint 245790b de datos en java-workbench. registry.js almacena 936 entradas del manifiesto hasta 26.4.1, 125 paletas y 1.524 ID distintos. La última versión tiene 1.311 entradas. 482 perfiles usan listas directas y 454 son reconstrucciones marcadas ≈. Fuentes, exclusiones experimentales y alcance en README. La versión cambia el catálogo y el DataVersion. La simulación sigue siendo compartida. Los 26 tipos originales conservan los índices JSON. Los nuevos guardan su identificador de texto. Los estados técnicos se consultan en el catálogo. Las maquetas carecen de mecánicas específicas y usan estados predeterminados en NBT.

@@ -76,7 +76,7 @@ function catalog10(start=world.version,query=''){
   }
   const q=query10(search.value),s=scope.value
   const list=registry.ids.filter(t=>(s==='drop'?current.has(t)&&!p.blocks.has(t):p.blocks.has(t)&&(s==='all'||s==='add'&&!current.has(t)||s==='tech'&&generated.includes(t)||s==='core'&&(coreKinds.includes(t)||operated(t))||s==='model'&&modelOnly(t)))&&matches10(t,q))
-  stats.textContent=list.length+tr(' resultados',' results')
+  stats.textContent=list.length+(list.length===1?tr(' resultado',' result'):tr(' resultados',' results'))
   const count=24,total=Math.max(1,Math.ceil(list.length/count));page=Math.min(page,total-1)
   for(const t of list.slice(page*count,page*count+count)){
    const btn=makeButton('',()=>{$('modal').close();$('search9').value='';palette10();pick10(t)})

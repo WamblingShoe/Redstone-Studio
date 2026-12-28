@@ -12,7 +12,9 @@ const button=t=>t?.endsWith('_button'),plate=t=>t?.endsWith('_pressure_plate')
 const buttonTime=t=>t==='stone_button'||t==='polished_blackstone_button'?20:30
 const bulb=t=>t?.endsWith('copper_bulb')
 const brightness=t=>t.includes('oxidized')?4:t.includes('weathered')?8:t.includes('exposed')?12:15
-const hatch=t=>t?.endsWith('_trapdoor')||t?.endsWith('_fence_gate')
+const door=t=>t?.endsWith('_door')
+const rail=t=>['rail','powered_rail','detector_rail','activator_rail'].includes(t)
+const hatch=t=>door(t)||t?.endsWith('_trapdoor')||t?.endsWith('_fence_gate')
 const chest=t=>['chest','trapped_chest','ender_chest'].includes(t)
 const boxStore=t=>t?.endsWith('shulker_box')
 const dispenser=t=>t==='dropper'||t==='dispenser'
@@ -21,13 +23,13 @@ const stairs=t=>t?.endsWith('_stairs')
 const gauge=t=>t==='cake'?6:t==='composter'?8:t==='water_cauldron'||t==='powder_snow_cauldron'?3:t==='daylight_detector'||t==='light_weighted_pressure_plate'||t==='heavy_weighted_pressure_plate'?15:t==='note_block'?24:0
 const defaultN=t=>container(t)||gauge(t)?0:t==='target'?15:1
 const maxN=t=>gauge(t)||15
-const operated=t=>button(t)||plate(t)||bulb(t)||hatch(t)||container(t)||gauge(t)||stairs(t)||falling(t)||t==='lava_cauldron'||t==='cauldron'
-const interactive=t=>switcher(t)||wire(t)||diode(t)||t==='target'||plate(t)||hatch(t)&&t!=='iron_trapdoor'||gauge(t)||t==='trapped_chest'
-const fixed=t=>container(t)||['obsidian','crying_obsidian','bedrock','reinforced_deepslate','end_portal_frame','end_portal','nether_portal','spawner','trial_spawner','vault','barrier','structure_block','jigsaw','command_block','repeating_command_block','chain_command_block','end_gateway','ender_chest','enchanting_table','beacon','furnace','blast_furnace','smoker','brewing_stand','crafter','lectern','jukebox','decorated_pot'].includes(t)
-const source11=t=>plate(t)||t==='daylight_detector'||t==='trapped_chest'
+const operated=t=>rail(t)||button(t)||plate(t)||bulb(t)||hatch(t)||container(t)||gauge(t)||stairs(t)||falling(t)||t==='lava_cauldron'||t==='cauldron'
+const interactive=t=>t==='detector_rail'||switcher(t)||wire(t)||diode(t)||t==='target'||plate(t)||hatch(t)&&!['iron_trapdoor','iron_door'].includes(t)||gauge(t)||t==='trapped_chest'
+const fixed=t=>door(t)||container(t)||['obsidian','crying_obsidian','bedrock','reinforced_deepslate','end_portal_frame','end_portal','nether_portal','spawner','trial_spawner','vault','barrier','structure_block','jigsaw','command_block','repeating_command_block','chain_command_block','end_gateway','ender_chest','enchanting_table','beacon','furnace','blast_furnace','smoker','brewing_stand','crafter','lectern','jukebox','decorated_pot'].includes(t)
+const source11=t=>t==='detector_rail'||plate(t)||t==='daylight_detector'||t==='trapped_chest'
 const wire=t=>t==='redstone_wire',glue=t=>t==='slime_block'||t==='honey_block',switcher=t=>t==='lever'||button(t)
-const thin=t=>plate(t)||wire(t)||diode(t)||switcher(t)||torch(t)
-const full=t=>bulk.has(t)||bulb(t)||boxStore(t)||t?.endsWith('_stained_glass')||['copper_bulb','glass','honey_block','redstone_block','observer','piston','sticky_piston'].includes(t)
+const thin=t=>rail(t)||plate(t)||wire(t)||diode(t)||switcher(t)||torch(t)
+const full=t=>bulk.has(t)||['glowstone','sea_lantern','tinted_glass','ice','packed_ice','blue_ice','frosted_ice'].includes(t)||bulb(t)||boxStore(t)||t?.endsWith('_stained_glass')||['copper_bulb','glass','honey_block','redstone_block','observer','piston','sticky_piston'].includes(t)
 const kinds=['stone','glass','white_wool','red_wool','cyan_wool','obsidian','redstone_wire','redstone_torch','lever','stone_button','redstone_block','repeater','comparator','observer','redstone_lamp','piston','sticky_piston','slime_block','honey_block','target','barrel','hopper','copper_bulb','sulfur','cinnabar','snow_bricks']
 const registry=typeof RegistryData==='undefined'?require('./registry'):RegistryData
 const coreKinds=kinds.slice()
@@ -50,9 +52,12 @@ const sampleNeeds=[
  'stone redstone_torch redstone_lamp lever','lever redstone_wire sticky_piston slime_block honey_block white_wool observer redstone_lamp',
  'lever redstone_wire repeater redstone_lamp','barrel comparator redstone_wire redstone_lamp','piston stone lever','','',
  'barrel hopper lever comparator redstone_wire redstone_lamp','stone_button copper_bulb comparator redstone_wire redstone_lamp',
- 'hopper barrel stone lever comparator glass white_wool repeater redstone_torch redstone_wire','stone lever redstone_torch redstone_wire redstone_lamp','hopper comparator redstone_wire redstone_lamp']
+ 'hopper barrel stone lever comparator glass white_wool repeater redstone_torch redstone_wire','stone lever redstone_torch redstone_wire redstone_lamp','hopper comparator redstone_wire redstone_lamp','oak_button redstone_wire oxidized_copper_bulb iron_door oak_trapdoor oak_pressure_plate composter comparator redstone_lamp chest dropper stone_button','lever powered_rail detector_rail redstone_lamp']
 const canSample=(i,v)=>sampleNeeds[i]!==undefined&&sampleNeeds[i].split(' ').every(t=>!t||available(v,t))
-for(const t of ['dispenser','dropper','note_block'])bulk.add(t)
+for(const t of registry.ids){
+ if(/^(?:stripped_)?(?:bamboo_block|bamboo_mosaic)$|^(?:smooth_|polished_|chiseled_|cut_|cracked_|mossy_|infested_|gilded_|waxed_|exposed_|oxidized_|weathered_).*(?:deepslate|tuff|copper|blackstone|cobblestone|brick|quartz|sandstone|stone|basalt|sulfur|cinnabar)$|^(?:raw_|dried_kelp|bone|amethyst|nether_wart|warped_wart|honeycomb|moss|pale_moss|resin|purpur|quartz|netherite|nether_brick|budding_amethyst|red_mushroom|brown_mushroom).*_block$/.test(t))bulk.add(t)
+}
+for(const t of 'dispenser dropper note_block bookshelf furnace smoker blast_furnace jukebox loom crafting_table smithing_table cartography_table fletching_table podzol mycelium coarse_dirt rooted_dirt mud_bricks terracotta sculk soul_soil prismarine dark_prismarine basalt polished_basalt smooth_basalt smooth_quartz chiseled_quartz_block quartz_pillar purpur_pillar sponge wet_sponge gilded_blackstone cobbled_deepslate packed_mud red_sand melon pumpkin carved_pumpkin jack_o_lantern crying_obsidian reinforced_deepslate lodestone ancient_debris nether_gold_ore nether_quartz_ore calcite shroomlight tnt dried_kelp_block bone_block amethyst_block budding_amethyst'.split(' '))bulk.add(t)
 const container=t=>t==='barrel'||t==='hopper'||t==='chest'||t==='trapped_chest'||boxStore(t)||dispenser(t)
 const capacity=t=>t==='hopper'?320:dispenser(t)?576:1728
 // Stable inventory codes. Zero is empty. The identifier stride stays at 64 for v8 saves.
@@ -98,7 +103,13 @@ class World{
   this.cells.set(key(p),b)
   return b
  }
+ mate(b){
+  if(!door(b.t)||b.n<2)return
+  const other=this.near(b,b.n===2?4:5)
+  return other?.t===b.t&&other.n===5-b.n?other:null
+ }
  supported(b){
+  if(door(b.t)&&b.n>=2)return !!this.mate(b)&&(b.n===3||full(this.near(b,5)?.t))
   if(!thin(b.t))return true
   const support=this.near(b,opp(b.f))
   return (full(support?.t)||support?.t==='hopper'&&b.f===4&&!diode(b.t))&&!(torch(b.t)&&b.f===5)
@@ -106,6 +117,7 @@ class World{
  remove(p){
   let b=this.get(p)
   if(!b||!valid(p))return
+  if(this.mate(b))this.cells.delete(key(this.mate(b).p))
   if(b.t==='piston_head'){let root=this.near(b,opp(b.d));if(root)root.extended=false}
   if(b.extended)this.cells.delete(key(vec(p,b.d)))
   this.cells.delete(key(p))
@@ -118,7 +130,10 @@ class World{
   if(b.t==='lever'||b.t==='comparator'||wire(b.t))b.on=!b.on
   if(b.t==='repeater')b.n=b.n%4+1
   if(button(b.t)&&!b.on){b.on=true;this.schedule(b,buttonTime(b.t))}
-  if(plate(b.t)||b.t==='trapped_chest'||hatch(b.t)&&b.t!=='iron_trapdoor')b.on=!b.on
+  if(plate(b.t)||b.t==='detector_rail'||b.t==='trapped_chest'||hatch(b.t)&&!['iron_trapdoor','iron_door'].includes(b.t)){
+   b.on=!b.on
+   if(this.mate(b))this.mate(b).on=b.on
+  }
   if(b.t==='daylight_detector')b.on=!b.on
   if(b.t==='cake'){if(b.n===6)this.remove(b.p);else b.n++}
   if(b.t==='composter'||b.t==='note_block')b.n=(b.n+1)%(gauge(b.t)+1)
@@ -198,6 +213,7 @@ class World{
   for(const a of this.base.values())a.strong=a.weak=0
   for(const b of this.cells.values()){
    b.strong=b.weak=0
+   if(b.t==='detector_rail')b.power=b.on?15:0
    if(plate(b.t))b.power=b.on?(gauge(b.t)?b.n:15):0
    if(b.t==='trapped_chest')b.power=+b.on
    if(b.t==='daylight_detector')b.power=b.on?15-b.n:b.n
@@ -206,7 +222,7 @@ class World{
   }
   for(const b of this.cells.values()){
    if(!b.power)continue
-   const d=plate(b.t)||b.t==='trapped_chest'?5:switcher(b.t)?opp(b.f):torch(b.t)?4:diode(b.t)||b.t==='observer'?b.d:-1
+   const d=b.t==='detector_rail'?4:plate(b.t)||b.t==='trapped_chest'?5:switcher(b.t)?opp(b.f):torch(b.t)?4:diode(b.t)||b.t==='observer'?b.d:-1
    if(d<0)continue
    const a=this.near(b,d)
    if(a&&bulk.has(a.t))a.strong=Math.max(a.strong,b.power)
@@ -226,8 +242,19 @@ class World{
   }
   for(let b of this.cells.values()){
    if(b.t==='hopper')b.locked=!!this.max(b)
+   if(['powered_rail','activator_rail'].includes(b.t)){
+    b.on=!!this.max(b)
+    for(const dir of [b.d%2,b.d%2+2]){
+     let cur=b
+     for(let step=1;step<=8&&!b.on;step++){
+      cur=this.near(cur,dir)
+      if(cur?.t!==b.t||cur.d%2!==b.d%2)break
+      b.on=!!this.max(cur)
+     }
+    }
+   }
    if(hatch(b.t)||dispenser(b.t)||b.t==='note_block'){
-    const high=!!(this.max(b)||b.strong||b.weak||(dispenser(b.t)&&this.max({p:vec(b.p,4)})))
+    const high=!!(this.max(b)||(this.mate(b)&&this.max(this.mate(b)))||b.strong||b.weak||(dispenser(b.t)&&this.max({p:vec(b.p,4)})))
     if(hatch(b.t)&&high!==!!b.high)b.on=high
     if(high&&!b.high&&dispenser(b.t)&&!b.due)this.schedule(b,4)
     if(high&&!b.high&&b.t==='note_block'&&!this.near(b,4))b.played=this.tick
@@ -266,7 +293,7 @@ class World{
   }
   for(const b of this.cells.values())if(b.t==='observer'){
    const a=this.near(b,opp(b.d))
-   const state=a?[a.t,a.d,a.f,a.n,+a.on,a.power,a.mask,a.up,+a.lit,+a.extended,+a.locked].join(','):'air'
+   const state=a?[a.t,a.d,a.f,a.n,+a.on,a.power,a.mask,a.up,+a.lit,+a.extended,+a.locked,+!!a.high].join(','):'air'
    if(b.seen!==null&&state!==b.seen&&!b.due)this.schedule(b,2)
    b.seen=state
   }
@@ -380,12 +407,12 @@ class World{
   if(!b)return 0
   if(piston(b.t))return b.extended?15:0
   if(b.t==='redstone_lamp')return b.lit?15:0
-  if(hatch(b.t))return b.on?15:0
+  if(hatch(b.t)||rail(b.t))return b.on?15:0
   if(analog(b)!==null)return analog(b)
   return Math.max(b.strong,b.weak,b.power)
  }
  encode(){
-  return JSON.stringify({format:'rs-java-1',version:this.version,waiting:[...this.cells.values()].filter(b=>b.waiting).map(b=>key(b.p)),blocks:[...this.cells.values()].filter(b=>b.t!=='piston_head').map(b=>[...b.p,extraKind(b.t)?b.t:coreKinds.indexOf(b.t),b.d,b.f,container(b.t)?level(b):b.n,+b.on,+b.extended,...(container(b.t)?[b.count,Math.max(0,b.ready-this.tick),...b.slots]:bulb(b.t)?[+!!b.high]:[])])})
+  return JSON.stringify({format:'rs-java-1',version:this.version,edges:[...this.cells.values()].filter(b=>(dispenser(b.t)||hatch(b.t)||b.t==='note_block')&&(b.high||b.due)).map(b=>[key(b.p),+!!b.high,Math.max(0,b.due-this.tick)]),waiting:[...this.cells.values()].filter(b=>b.waiting).map(b=>key(b.p)),blocks:[...this.cells.values()].filter(b=>b.t!=='piston_head').map(b=>[...b.p,extraKind(b.t)?b.t:coreKinds.indexOf(b.t),b.d,b.f,container(b.t)?level(b):b.n,+b.on,+b.extended,...(container(b.t)?[b.count,Math.max(0,b.ready-this.tick),...b.slots]:bulb(b.t)?[+!!b.high]:[])])})
  }
  static decode(raw){
   const obj=JSON.parse(raw),w=new World(obj?.version??'1.20.1')
@@ -408,6 +435,16 @@ class World{
     const q=vec(b.p,d)
     if(!valid(q)||w.get(q))throw Error('head')
     b.extended=true;b.since=-10;w.cells.set(key(q),fresh(q,'piston_head',d))
+   }
+  }
+  if(obj.edges!==undefined){
+   if(!Array.isArray(obj.edges)||obj.edges.length>w.cells.size)throw Error('edges')
+   for(const row of obj.edges){
+    if(!Array.isArray(row)||row.length!==3||!row.every(Number.isInteger))throw Error('edge')
+    const [id,high,delay]=row,b=w.cells.get(id)
+    if(!b||!(dispenser(b.t)||hatch(b.t)||b.t==='note_block')||![0,1].includes(high)||delay<0||delay>4||delay&&!dispenser(b.t))throw Error('edge')
+    b.high=!!high
+    if(delay)w.schedule(b,delay)
    }
   }
   for(const b of w.cells.values())if(!w.supported(b))throw Error('support')
@@ -501,6 +538,20 @@ function sample(id,version=latest){
   if(!available(version,'copper_bulb'))throw Error('version')
   put(-2,0,0,'stone_button');put(-1,0,0,'copper_bulb');put(0,0,0,'comparator')
   dust(1,0,0);put(2,0,0,'redstone_lamp')
+ }else if(id===13){
+  put(-4,0,-3,'oak_button');dust(-3,0,-3);put(-2,0,-3,'oxidized_copper_bulb')
+  put(-4,0,-1,'oak_pressure_plate',0,4,1,true);dust(-3,0,-1)
+  put(-2,0,-1,'iron_door',0,4,2);put(-2,1,-1,'iron_door',0,4,3)
+  put(-4,0,0,'oak_trapdoor',1)
+  put(-4,0,2,'composter',0,4,5);put(-3,0,2,'comparator')
+  for(let i=-2;i<3;i++)dust(i,0,2)
+  put(3,0,2,'redstone_lamp')
+  put(1,0,-2,'stone_button');put(2,0,-2,'dropper',0,4,0);put(3,0,-2,'chest',1,4,0)
+  inventory(w.get([2,0,-2]),[stack(3,9),...Array(8).fill(0)])
+ }else if(id===14){
+  put(-5,0,-2,'lever',0,4,1,true)
+  for(let i=-5;i<6;i++)put(i,0,-1,'powered_rail')
+  put(-1,0,1,'detector_rail');put(0,0,1,'redstone_lamp')
  }else if(id===5){
   put(0,0,0,'piston');put(1,0,0,'stone');put(0,2,0,'stone');put(0,3,0,'lever')
  }

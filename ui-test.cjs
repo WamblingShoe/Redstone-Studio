@@ -2,8 +2,8 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const noop=()=>{},ctx=new Proxy({createRadialGradient:()=>({addColorStop:noop})},{get:(o,k)=>o[k]||noop})
 function element(){return {value:'',checkValidity:()=>true,setAttribute:noop,showModal(){this.open=true},close(){this.open=false},getContext:()=>ctx,children:[],dataset:{},style:{},classList:{add:noop,toggle:noop,remove:noop},getBoundingClientRect:()=>({width:980,height:700,left:0,top:0}),append(...a){this.children.push(...a)},replaceChildren(...a){this.children=a;this.lastChild=a.at(-1)},setPointerCapture:noop,click(){this.onclick?.()},set innerHTML(s){this.children=[]}}}
 const els={}
-let env={assert,console,structuredClone,TextEncoder,URLSearchParams,Option:function(){},localStorage:{getItem:()=>null,setItem:noop},navigator:{language:'es'},document:{documentElement:{},getElementById:id=>els[id]??=element(),createElement:element},window:{},location:{hash:'',search:''},devicePixelRatio:1,requestAnimationFrame:noop,clearTimeout:noop,setTimeout:noop}
-vm.runInNewContext(['registry.js','sim.js','catalog.js','nbt.js','voxel.js','workbench.js','lab.js','tools.js'].map(x=>fs.readFileSync(__dirname+'/'+x,'utf8')).join('\n;\n')+`
+let env={TextDecoder,assert,console,structuredClone,TextEncoder,URLSearchParams,Option:function(){},localStorage:{getItem:()=>null,setItem:noop},navigator:{language:'es'},document:{documentElement:{},getElementById:id=>els[id]??=element(),createElement:element},window:{},location:{hash:'',search:''},devicePixelRatio:1,requestAnimationFrame:noop,clearTimeout:noop,setTimeout:noop}
+vm.runInNewContext(['registry.js','sim.js','catalog.js','nbt.js','textures.js','voxel.js','workbench.js','lab.js','tools.js'].map(x=>fs.readFileSync(__dirname+'/'+x,'utf8')).join('\n;\n')+`
 for(let i=0;i<7;i++){
  loadWorld(sample(i),i)
  for(let j=0;j<20;j++)tick()
@@ -108,6 +108,23 @@ $('export').click();$('modal').close()
 loadWorld(new World('1.8'),6);search9();assert.ok(has('slime_block'))
 loadWorld(new World('rd-132211'),6);choose('observer');assert.equal(tool,'use')
 for(const id of registry.ids)icon(id)
+for(const i of [13,14]){
+ loadWorld(sample(i),i)
+ for(const a of [-.3,.3,1.2,Math.PI/2]){elev=a;scene();diagnostics()}
+ $('qcAction').click();for(let j=0;j<5;j++)tick()
+ if(i===13)assert.equal(world.get([3,0,-2]).count,1)
+ else assert.ok(world.get([0,0,1]).lit)
+ for(const lite of [true,false]){
+  const restored=fromSchematic(parseNBT(binaryNBT(schematic(world,lite,false))))
+  assert.equal(restored.cells.size,world.cells.size)
+  if(i===13)assert.equal(restored.get([3,0,-2]).count,1)
+ }
+}
+loadWorld(new World(),6);scene();choose('oak_door');click([0,-.5,0])
+assert.equal(world.cells.size,2)
+assert.equal(bill(world)[0][1],1)
+world.use(world.get([0,1,0]));assert.ok(world.get([0,0,0]).on)
+packPanel();$('modal').close()
 console.log('PASS: catalog, search, place, history filters, technical icons, legacy export and hotkeys')
 console.log('PASS: camera, placement on top and side faces, power through support, rollback, volume copy')
 `,env)

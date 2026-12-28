@@ -7,10 +7,11 @@ const SLOT='rs.java.1',PROJECTS='rs.java.projects',colors=['#85dfca','#ffc27b','
 const tr=(a,b)=>es?a:b
 const spanish=['Piedra','Cristal','Lana blanca','Lana roja','Lana cian','Obsidiana','Polvo','Antorcha','Palanca','Botón','Redstone','Repetidor','Comparador','Observador','Lámpara','Pistón','Pegajoso','Slime','Miel','Diana','Barril','Tolva','Bombilla','Azufre','Cinabrio','Ladrillo nieve']
 const english=['Stone','Glass','White wool','Red wool','Cyan wool','Obsidian','Dust','Torch','Lever','Button','Redstone','Repeater','Comparator','Observer','Lamp','Piston','Sticky piston','Slime','Honey','Target','Barrel','Hopper','Copper bulb','Sulfur','Cinnabar','Snow bricks']
-const label=t=>t==='use'?tr('Usar','Use'):t==='erase'?tr('Quitar','Remove'):t==='piston_head'?tr('Cabeza','Head'):(es?spanish:english)[coreKinds.indexOf(t)]||String(t).replaceAll("_"," ").replace(/^./,c=>c.toUpperCase())
+const named11={chest:'Cofre',trapped_chest:'Cofre trampa',dropper:'Soltador',dispenser:'Dispensador',note_block:'Bloque musical',daylight_detector:'Sensor solar',composter:'Compostador',cake:'Tarta',rail:'Raíl',powered_rail:'Raíl propulsor',detector_rail:'Raíl detector',activator_rail:'Raíl activador',iron_door:'Puerta de hierro',oak_pressure_plate:'Placa de roble',oak_button:'Botón de roble',oak_trapdoor:'Trampilla de roble',oxidized_copper_bulb:'Bombilla oxidada',water_cauldron:'Caldero con agua',sand:'Arena',gravel:'Grava'}
+const label=t=>es&&named11[t]?named11[t]:t==='use'?tr('Usar','Use'):t==='erase'?tr('Quitar','Remove'):t==='piston_head'?tr('Cabeza','Head'):(es?spanish:english)[coreKinds.indexOf(t)]||String(t).replaceAll("_"," ").replace(/^./,c=>c.toUpperCase())
 const dirs=()=>es?['Este','Sur','Oeste','Norte','Arriba','Abajo']:['East','South','West','North','Up','Down']
-const orientable=t=>diode(t)||piston(t)||t==='observer'||container(t)||hatch(t)||stairs(t)||chest(t)
-const flat=t=>diode(t)||switcher(t)||hatch(t)||stairs(t)||chest(t)
+const orientable=t=>diode(t)||piston(t)||t==='observer'||container(t)||rail(t)||hatch(t)||stairs(t)||chest(t)
+const flat=t=>diode(t)||switcher(t)||rail(t)||hatch(t)||stairs(t)||chest(t)
 const cur=()=>selected&&world.get(selected)
 const makeButton=(name,action)=>{let b=document.createElement('button');b.textContent=name;b.onclick=action;return b}
 function readLocal(k){try{return localStorage.getItem(k)}catch{return null}}
@@ -66,6 +67,7 @@ function language(){
  document.documentElement.lang=es?'es':'en'
  const options=es?['Escalera de pulsos','Torre de antorchas','Elevador doble','Bloqueo de repetidor','Resta con barriles','Cuasiconectividad','Mundo vacío','Personalizado']:['Pulse staircase','Torch tower','Twin lift','Repeater lock','Barrel subtraction','Quasi-connectivity','Empty world','Custom']
  options.push(tr('Tolva con bloqueo','Locked hopper'),tr('Memoria de cobre','Copper memory'),tr('Clasificador de hierro','Iron sorter'),tr('Puerta AND','AND gate'),tr('Pilas de 64, 16 y 1','Stack sizes 64, 16, 1'))
+ options.push(tr('Taller de mecanismos','Mechanism lab'),tr('Raíles y sensores','Rails and sensors'))
  const choices=options.map((n,i)=>new Option(n,String(i)))
  choices[7].disabled=true
  $('demo').replaceChildren(...choices.filter((_,i)=>i!==7&&canSample(i,world.version)),choices[7])
@@ -86,7 +88,12 @@ function placement(hit){
  if(!hit||!valid(hit.at)||hit.at[1]>cut||world.get(hit.at)||!kinds.includes(tool)||!available(world.version,tool))return null
  const f=switcher(tool)||torch(tool)?hit.d:4
  const b=fresh(hit.at,tool,flat(tool)?direction%4:orientable(tool)?direction:0,f,defaultN(tool))
- return world.supported(b)?b:null
+ if(door(tool)){
+  const top=vec(b.p,4)
+  if(!valid(top)||top[1]>cut||world.get(top)||!full(world.near(b,5)?.t))return null
+  b.n=2
+ }
+ return world.supported(b)||door(tool)?b:null
 }
 function sampleState(){
  return {serial:world.serial,tick:world.tick,cells:structuredClone(world.cells)}
@@ -117,6 +124,8 @@ function loadWorld(w,id=7,remember=false,reset=true){
  if(id===0){selected=[10,4,0];pins=[[10,4,0],[10,4,2],[10,4,4]]}
  if(id===8){w.tutorial=8;selected=[-3,0,0];pins=[[-3,0,0],[-2,0,0],[0,0,0]]}
  if(id===11){selected=[4,0,0];pins=[[-3,0,-2],[-3,0,2],[4,0,0]]}
+ if(id===14){w.tutorial=14;selected=[-1,0,1]}
+ if(id===13){w.tutorial=13;selected=[-4,0,-1];pins=[[-2,0,-1],[-3,0,2],[3,0,-2]]}
  if(id===12){selected=[-2,0,2];pins=[-2,0,2].map(z=>[-1,0,z])}
  if(id===10){w.tutorial=10;selected=[0,2,0];pins=[[1,2,0],[1,0,0],[-1,1,0]]}
  if(id===9){w.tutorial=9;selected=[-2,0,0];pins=[[-2,0,0],[-1,0,0],[0,0,0]]}
@@ -170,7 +179,7 @@ function edit(h,erase=false){
  }else{
   const b=placement(h)
   if(!b)return notice(tr('Posición ocupada, sin soporte o fuera del límite','Occupied, unsupported or out of bounds'))
-  before();world.cells.set(key(b.p),b);selected=b.p;commit()
+  before();world.cells.set(key(b.p),b);if(door(b.t))world.put(vec(b.p,4),b.t,b.d,4,3);selected=b.p;commit()
  }
 }
 function scope(){
@@ -217,6 +226,10 @@ function refresh(){
 }
 const qcSide=[0,0,1]
 function lessonInput(){
+ if(world.tutorial===13||world.tutorial===14){
+  const railDemo=world.tutorial===14,b=world.get(railDemo?[-1,0,1]:[1,0,-2])
+  return b?.t===(railDemo?'detector_rail':'stone_button')?b:null
+ }
  if(world.tutorial===10){
   const a=world.get([-2,3,0])
   return a?.t==='lever'?a:null
@@ -230,7 +243,13 @@ function qcGuide(){
   $('lesson').hidden=false
   const source=world.get([-2,1,0]),h=world.get([-2,0,0]),out=world.get([-1,0,0])
   $('qcAction').disabled=input.t==='stone_button'&&input.on
-  if(world.tutorial===10){
+  if(world.tutorial===13){
+   $('qcText').textContent=tr('Pulsa para enviar un diamante al cofre. Prueba también la placa, la puerta y el compostador.','Send one diamond to the chest. Try the plate, door and composter too.')+'\n'+tr('Cofre · ','Chest · ')+(world.get([3,0,-2])?.count??'–')
+   $('qcAction').textContent=tr('Enviar diamante','Send diamond')
+  }else if(world.tutorial===14){
+   $('qcText').textContent=tr('Simula una vagoneta en el detector. Cambia la palanca para probar el alcance de los raíles.','Simulate a cart on the detector. Toggle the lever to test rail range.')
+   $('qcAction').textContent=input.on?tr('Retirar vagoneta','Remove cart'):tr('Simular vagoneta','Simulate cart')
+  }else if(world.tutorial===10){
    const counts=[[0,4,0],[-1,1,0],[0,3,1]].map(p=>world.get(p)?.count??'–')
    $('qcText').textContent=tr('Entrada · Hierro · Resto','Input · Iron · Other')+'\n'+counts.join('   /   ')+'\n'+tr('El filtro conserva 41 lingotes y 4 palos.','The filter keeps 41 ingots and 4 sticks.')
    $('qcAction').textContent=input.on?tr('Iniciar entrada','Start input'):tr('Bloquear entrada','Lock input')
@@ -274,6 +293,8 @@ function hint11(t){
  if(t==='note_block')return tr('Usar cambia la nota · 0–24','Use tunes pitch · 0–24')
  if(t==='cake')return tr('Usar come una porción · nivel de bocados','Use eats a slice · bite count')
  if(t==='composter')return tr('Usar cambia el llenado','Use cycles fill level')
+ if(t==='detector_rail')return tr('Usar simula una vagoneta','Use simulates a minecart')
+ if(rail(t))return tr('Tramo recto · R cambia el eje','Straight track · R changes axis')
  if(hatch(t))return tr('Apertura por señal','Signal opens gate')
  if(t==='trapped_chest')return tr('Usar simula un jugador','Use simulates one viewer')
  if(t==='dropper')return tr('Envía al inventario frontal · 4 ticks','Transfers into facing inventory · 4 ticks')
@@ -295,6 +316,8 @@ function diagnostics(){
  if(hint)info.push(hint)
  if(b&&hatch(t))info.push(b.on?tr('Abierta','Open'):tr('Cerrada','Closed'))
  if(b&&dispenser(t)&&b.fired!==undefined)info.push('T '+b.fired+(b.sent?' · +1':''))
+ if(extraKind(t||tool)&&!hint)info.push(bulk.has(t||tool)?tr('Soporte conductor','Conductive support'):full(t||tool)?tr('Soporte sin conducción','Nonconductive support'):tr('Soporte limitado','Limited support'),fixed(t||tool)?tr('Inmóvil','Immovable'):tr('Movible','Movable'))
+ if(extraKind(t||tool)&&!modelOnly(t||tool))info.push('minecraft:'+(t||tool))
  if(modelOnly(t||tool))info.push(tr('Maqueta sin mecánica propia','Model without dedicated mechanics'),'minecraft:'+(t||tool))
  if(b){
   if(orientable(t))info.push(tr('Salida ','Output ')+dirs()[b.d])
@@ -347,6 +370,7 @@ function capture(cutOut){
  const inside=p=>p.every((v,i)=>v>=origin[i]&&v<origin[i]+size[i])
  const data=[]
  for(let b of world.cells.values())if(inside(b.p)){
+  if(world.mate(b)&&!inside(world.mate(b).p))return notice(tr('Incluye la puerta completa','Include both door halves'))
   if((b.t==='piston_head'&&!inside(vec(b.p,opp(b.d))))||(b.extended&&!inside(vec(b.p,b.d))))return notice(tr('Incluye el pistón completo','Include the whole piston'))
   data.push({...structuredClone(b),p:add(b.p,origin,-1)})
  }
@@ -373,7 +397,7 @@ function trial(){
   if(!available(world.version,b.t)||!valid(q)||world.get(q)||q[1]>cut)return false
   if(full(b.t))proposed.add(key(q))
  }
- return clip.data.every(b=>!thin(b.t)||world.supported({...b,p:add(b.p,anchor)})||proposed.has(key(vec(add(b.p,anchor),opp(b.f)))))
+ return clip.data.every(b=>door(b.t)&&b.n===2?full(world.get(vec(add(b.p,anchor),5))?.t)||proposed.has(key(vec(add(b.p,anchor),5))):!thin(b.t)||world.supported({...b,p:add(b.p,anchor)})||proposed.has(key(vec(add(b.p,anchor),opp(b.f)))))
 }
 function stamp(){
  if(!trial())return
@@ -458,7 +482,7 @@ $('copy').onclick=()=>capture(false);$('cut').onclick=()=>capture(true);$('paste
 $('turn').onclick=()=>transform(false);$('mirror').onclick=()=>transform(true);$('place').onclick=stamp;$('cancel').onclick=()=>choose('use')
 $('undo').onclick=()=>restore(undo,redo);$('redo').onclick=()=>restore(redo,undo)
 $('use').onclick=()=>use(cur())
-$('rotate').onclick=()=>{let b=cur();if(!b||b.extended)return;before();b.d=nextDir(b.d,b.t);b.seen=null;b.due=0;b.power=0;commit()}
+$('rotate').onclick=()=>{let b=cur();if(!b||b.extended)return;before();b.d=nextDir(b.d,b.t);if(world.mate(b))world.mate(b).d=b.d;b.seen=null;b.due=0;b.power=0;commit()}
 function quickStone(b){
  return b.slots.every((s,i)=>s===Math.max(0,Math.min(64,b.count-i*64)))
 }
@@ -569,6 +593,7 @@ $('files').onclick=()=>{
  playing=false;refresh()
  const a=localDesigns()
  dialog(tr('Mis construcciones','My builds'),'<p>'+tr('Copias en este navegador. Importa JSON del taller, .nbt o .litematic de una región de hasta 32 × 24 × 32 y solo con materiales admitidos. Importación experimental.','Local copies. Open workbench JSON, .nbt or single-region .litematic files up to 32 × 24 × 32 containing supported blocks. Experimental import.')+'</p><input id="name" maxlength="60" placeholder="'+tr('Nombre','Name')+'"><div class="row"><button id="saven" class="hot">'+tr('Guardar copia','Save copy')+'</button><button id="loadfile">'+tr('Importar','Import')+'</button></div>')
+ $('content').append(makeButton(tr('Texturas locales · ZIP / JAR','Local textures · ZIP / JAR'),packPanel))
  $('saven').onclick=()=>{
   const name=$('name').value.trim();if(!name){$('name').focus();return}
   if(storeLocal(PROJECTS,JSON.stringify([{name,data:world.encode()},...a])))$('files').click()
@@ -626,7 +651,7 @@ function init(){
    const raw=location.hash.slice(1)
    dialog('Aurora','<p>'+tr('Este enlace pertenece a la versión anterior. Los componentes virtuales no tienen equivalencia directa en Java. Descarga el diseño original.','This is a legacy circuit. Its virtual components cannot be translated directly to Java. Download the original design.')+'</p>')
    $('content').append(makeButton('↓ JSON',()=>json({circuit:raw},'aurora')))
-  }else if(demoKey!==null&&/^(?:[0-689]|1[0-2])$/.test(demoKey))id=+demoKey
+  }else if(demoKey!==null&&/^(?:[0-689]|1[0-4])$/.test(demoKey))id=+demoKey
   else if(readLocal(SLOT)){w=World.decode(readLocal(SLOT));id=7}
  }catch{msg=tr('Diseño no compatible','Unsupported design')}
  const requested=new URLSearchParams(location.search).get('java')

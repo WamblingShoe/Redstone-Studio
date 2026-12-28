@@ -6,11 +6,19 @@ A browser-based redstone prototyping tool with **Minecraft Java Edition 26.4.1**
 
 **Experimental simulation.** This is an independent approximation, not the Java Edition engine. Use a test world to verify timing-sensitive circuits. No affiliation with Mojang or Microsoft. All materials are original procedural drawings.
 
+## Studio 11 · block families and local materials
+
+[Try the mechanism lab](https://wamblingshoe.github.io/Redstone-Studio/?build=13&java=26.4.1) · [Test straight rails](https://wamblingshoe.github.io/Redstone-Studio/?build=14&java=26.4.1)
+
+Use **Send diamond** to transfer one item to the chest. Try the pressure plate, iron door, wooden button, oxidized bulb and composter. In the rail demo, simulate a cart and toggle the lever. Select **Projects → Local textures** for an optional Java ZIP or version JAR you own. The browser reads PNG files locally and uses the first frame. The loader only handles standard block texture paths, with partial material matching and original art for unmatched faces. It ignores custom models, shaders and other assets. Reloading clears the pack. No file is uploaded or run.
+
+In Java 26.4.1 the editor lists 279 workbench types with different levels of support, 1,026 model-only IDs and 6 technical entries. The counts include variants and simple geometry such as straight stairs. Features include timed buttons, manual pressure plates, straight powered and detector rails, linked door halves, gates, trapdoors, chest and shulker inventories, dropper transfers into adjacent inventories, copper bulb states, manual daylight levels, notes, analog containers and approximate falling blocks. Tune a note once to enable audio. Front-facing dispensers track inventory and trigger timing. Entities, actual projectile emission, double chests, curved rails, full fluid physics, recipes and exact update order remain outside this model. Dropper slot selection uses a deterministic first transferable stack. Old single-cell doors from Studio 10 should be placed again for paired halves.
+
 ## Studio 10 · Java block explorer
 
 [Empty world in 1.7.10](https://wamblingshoe.github.io/Redstone-Studio/?build=6&java=1.7.10) · [1.20.1](https://wamblingshoe.github.io/Redstone-Studio/?build=6&java=1.20.1) · [26.4.1](https://wamblingshoe.github.io/Redstone-Studio/?build=6&java=26.4.1)
 
-Open **Catalog** above the quick palette to browse all IDs, including technical states. Filter by channel and version, compare added or missing IDs with the current world, switch in place or start an empty world with undo. Type an exact ID like `minecraft:pale_oak_log` or keywords such as `diamante` in the sidebar. The quick palette prioritizes the 26 original types. Extra blocks are schematic models with original procedural materials, approximate geometry, default state and limited solid support. These have no dedicated behavior. Air, piston heads and moving pistons are technical states. Place redstone wall torches using the torch on a side face.
+Open **Catalog** above the quick palette to browse all IDs, including technical states. Filter by channel and version, compare added or missing IDs with the current world, switch in place or start an empty world with undo. Type an exact ID like `minecraft:pale_oak_log` or keywords such as `diamante` in the sidebar. The quick palette prioritizes the 26 original types. Model-only blocks are schematic models with original procedural materials, approximate geometry, default state and limited solid support. These have no dedicated behavior. Air, piston heads and moving pistons are technical states. Place redstone wall torches using the torch on a side face.
 
 The offline index follows the [Java launcher manifest](https://piston-meta.mojang.com/mc/game/version_manifest_v2.json) through 26.4.1. It covers the 936 entries in this manifest snapshot (105 release, 770 snapshot including prereleases, 26 old beta, 35 old alpha). It excludes builds absent from the launcher. 482 profiles use direct block ID lists, including every stable release from 1.13. Stable palettes exclude known feature-flag additions in 1.19.3–4, 1.20.3–6 and 1.21.2–3. Test registries can include experiments. The 454 profiles marked ≈ are estimates. Old metadata variants use normalized names, nearby builds share palettes where data is missing, and special editions, early builds, name changes and individual snapshot boundaries can be incomplete.
 
@@ -74,7 +82,7 @@ The simulator recomputes power across a discrete grid. Pistons sample power sepa
 
 ## Verification
 
-Run `node check.cjs`, `node catalog-test.cjs` and `node ui-test.cjs` with Node 22+ for engine, file and input regression checks. Codec tests cover 120 compressed round trips, including sparse mixed inventories in four profiles. These are internal checks, not in-game certification. For reproducible parity reports include a native JSON, Java version, orientation, game tick and expected versus observed output.
+Run `node mechanics-test.cjs`, `node check.cjs`, `node catalog-test.cjs` and `node ui-test.cjs` with Node 22+ for engine, file and input regression checks. Codec tests cover 120 compressed round trips, including sparse mixed inventories in four profiles. These are internal checks, not in-game certification. For reproducible parity reports include a native JSON, Java version, orientation, game tick and expected versus observed output.
 
 Try the [interactive quasi-connectivity lab](https://wamblingshoe.github.io/Redstone-Studio/?build=5). Toggle the lever, add the side stone, turn off the lever and remove the stone. The two traces show lever power and piston extension. Pause and step to inspect pending events.
 
