@@ -5,18 +5,25 @@ const SIDES=[0,1,2,3],ALL=[0,1,2,3,4,5],opp=d=>[2,3,0,1,5,4][d]
 const vec=(p,d,n=1)=>p.map((a,i)=>a+n*DIR[d][i])
 const key=p=>p[0]+16+32*(p[2]+16)+1024*(p[1]+1)
 const valid=p=>Array.isArray(p)&&p.length===3&&p.every(Number.isInteger)&&Math.abs(p[0]+.5)<16&&Math.abs(p[2]+.5)<16&&p[1]>=0&&p[1]<24
-const solid=['stone','white_wool','red_wool','cyan_wool','obsidian','redstone_lamp','target','barrel','slime_block']
+const solid=['snow_bricks','sulfur','cinnabar','stone','white_wool','red_wool','cyan_wool','obsidian','redstone_lamp','target','barrel','slime_block']
 const torch=t=>t==='redstone_torch',piston=t=>t==='piston'||t==='sticky_piston',diode=t=>t==='repeater'||t==='comparator'
 const wire=t=>t==='redstone_wire',glue=t=>t==='slime_block'||t==='honey_block',switcher=t=>t==='lever'||t==='stone_button'
 const thin=t=>wire(t)||diode(t)||switcher(t)||torch(t)
-const full=t=>solid.includes(t)||['glass','honey_block','redstone_block','observer','piston','sticky_piston'].includes(t)
-const kinds=['stone','glass','white_wool','red_wool','cyan_wool','obsidian','redstone_wire','redstone_torch','lever','stone_button','redstone_block','repeater','comparator','observer','redstone_lamp','piston','sticky_piston','slime_block','honey_block','target','barrel']
+const full=t=>solid.includes(t)||['copper_bulb','glass','honey_block','redstone_block','observer','piston','sticky_piston'].includes(t)
+const kinds=['stone','glass','white_wool','red_wool','cyan_wool','obsidian','redstone_wire','redstone_torch','lever','stone_button','redstone_block','repeater','comparator','observer','redstone_lamp','piston','sticky_piston','slime_block','honey_block','target','barrel','hopper','copper_bulb','sulfur','cinnabar','snow_bricks']
+const releases=new Map([['26.4.1',5141],['26.2',4903],['1.21.11',4671],['1.20.1',3465]])
+const latest='26.4.1'
+const available=(v,t)=>releases.has(v)&&releases.get(v)>=({copper_bulb:4671,sulfur:4903,cinnabar:4903,snow_bricks:5141}[t]||3465)
+const container=t=>t==='barrel'||t==='hopper'
+const capacity=t=>t==='hopper'?320:1728
+const level=b=>b.count?1+Math.floor(14*b.count/capacity(b.t)):0
+const analog=b=>container(b?.t)?level(b):b?.t==='copper_bulb'?+b.on*15:null
 const names=['east','south','west','north','up','down']
 function fresh(p,t,d=0,f=4,n=1,on=false){
- return {p,t,d,f,n,on:!!on,power:torch(t)||t==='redstone_block'?15:0,strong:0,weak:0,mask:0,due:0,lit:false,locked:false,seen:null,off:[],burn:0,busy:0,extended:false,blocked:false}
+ return {p,t,d,f,n,...(container(t)?{count:n?Math.max(1,Math.ceil((n-1)*capacity(t)/14)):0,ready:0}:{}),on:!!on,power:torch(t)||t==='redstone_block'?15:0,strong:0,weak:0,mask:0,due:0,lit:false,locked:false,seen:null,off:[],burn:0,busy:0,extended:false,blocked:false}
 }
 class World{
- constructor(){this.cells=new Map();this.tick=0;this.serial=0;this.base=new Map();this.moved=[];this.drops=[]}
+ constructor(version=latest){if(!releases.has(version))throw Error('version');this.version=version;this.cells=new Map();this.tick=0;this.serial=0;this.base=new Map();this.moved=[];this.drops=[]}
  get(p){
   if(p[1]===-1&&valid([p[0],0,p[2]])){
    let k=key(p)
@@ -27,7 +34,7 @@ class World{
  }
  near(b,d){return this.get(vec(b.p,d))}
  put(p,t,d=0,f=4,n=1,on=false){
-  if(!valid(p)||this.get(p)||!kinds.includes(t))return false
+  if(!valid(p)||this.get(p)||!kinds.includes(t)||!available(this.version,t)||t==="hopper"&&d===4)return false
   let b=fresh([...p],t,d,f,n,on)
   this.cells.set(key(p),b)
   return b
@@ -35,7 +42,7 @@ class World{
  supported(b){
   if(!thin(b.t))return true
   const support=this.near(b,opp(b.f))
-  return full(support?.t)&&!(torch(b.t)&&b.f===5)
+  return (full(support?.t)||support?.t==='hopper'&&b.f===4&&!diode(b.t))&&!(torch(b.t)&&b.f===5)
  }
  remove(p){
   let b=this.get(p)
@@ -151,6 +158,12 @@ class World{
    if(solid.includes(a?.t))a.weak=Math.max(a.weak,this.emits(b,d))
   }
   for(let b of this.cells.values()){
+   if(b.t==='hopper')b.locked=!!this.max(b)
+   if(b.t==='copper_bulb'){
+    const high=!!this.max(b)
+    if(high&&!b.high)b.on=!b.on
+    b.high=high
+   }
    if(b.t==='redstone_lamp'){
     if(this.max(b)||b.strong||b.weak){b.lit=true;b.due=0}
     else if(b.lit&&!b.due)this.schedule(b,4)
@@ -159,8 +172,8 @@ class World{
     let rear=this.near(b,opp(b.d)),input=this.read(b,opp(b.d))
     if(wire(rear?.t))input=rear.power
     if(b.t==='comparator'){
-     if(rear?.t==='barrel')input=rear.n
-     else if(solid.includes(rear?.t)&&input<15){let c=this.near(rear,opp(b.d));if(c?.t==='barrel')input=c.n}
+     if(analog(rear)!==null)input=analog(rear)
+     else if(solid.includes(rear?.t)&&input<15){let c=this.near(rear,opp(b.d));if(analog(c)!==null)input=analog(c)}
     }
     let side=0
     for(let d of [(b.d+1)%4,(b.d+3)%4]){
@@ -189,14 +202,14 @@ class World{
   if(!first)return true
   const group=new Set([first]),broken=new Set()
   for(let b of group){
-   if(b===base||b.busy>this.tick||b.extended||b.t==='piston_head'||b.t==='obsidian'||b.t==='barrel'||!valid(b.p))return false
+   if(b===base||b.busy>this.tick||b.extended||b.t==='piston_head'||b.t==='obsidian'||container(b.t)||!valid(b.p))return false
    if(thin(b.t)){if(pull&&b===first)return false;broken.add(b);continue}
    if(!valid(vec(b.p,d)))return false
    const dest=this.near(b,d)
    if(dest)group.add(dest)
    if(glue(b.t))for(let k of ALL){
     const a=this.near(b,k)
-    if(a&&a!==base&&valid(a.p)&&!thin(a.t)&&a.t!=='obsidian'&&a.t!=='barrel'&&(!glue(a.t)||a.t===b.t))group.add(a)
+    if(a&&a!==base&&valid(a.p)&&!thin(a.t)&&a.t!=='obsidian'&&!container(a.t)&&(!glue(a.t)||a.t===b.t))group.add(a)
    }
   }
   if(group.size-broken.size>12)return false
@@ -223,6 +236,20 @@ class World{
   }
   b.busy=this.tick+2
  }
+ transfer(){
+  const move=(a,b)=>{
+   if(!container(a?.t)||!container(b?.t)||!a.count||b.count>=capacity(b.t))return false
+   if(b.t==='hopper'&&!b.count&&b.ready<=this.tick)b.ready=this.tick+8
+   a.count--;b.count++;a.n=level(a);b.n=level(b)
+   return true
+  }
+  for(const h of this.cells.values()){
+   if(h.t!=='hopper'||h.locked||h.ready>this.tick)continue
+   const pushed=move(h,this.near(h,h.d))
+   const pulled=move(this.near(h,4),h)
+   if(pushed||pulled)h.ready=this.tick+8
+  }
+ }
  step(){
   this.moved=[];this.drops=[];this.settle();this.tick++
   const due=[...this.cells.values()].filter(b=>b.due&&b.due<=this.tick)
@@ -248,27 +275,32 @@ class World{
   this.settle()
   const events=[...this.cells.values()].filter(b=>b.event&&piston(b.t)).sort((a,b)=>a.event-b.event)
   for(const b of events)if(this.get(b.p)===b)this.actuate(b)
-  this.prune();this.settle()
+  this.prune();this.settle();this.transfer();this.settle()
  }
  signal(b){
   if(!b)return 0
   if(piston(b.t))return b.extended?15:0
   if(b.t==='redstone_lamp')return b.lit?15:0
-  if(b.t==='barrel')return b.n
+  if(analog(b)!==null)return analog(b)
   return Math.max(b.strong,b.weak,b.power)
  }
  encode(){
-  return JSON.stringify({format:'rs-java-1',waiting:[...this.cells.values()].filter(b=>b.waiting).map(b=>key(b.p)),blocks:[...this.cells.values()].filter(b=>b.t!=='piston_head').map(b=>[...b.p,kinds.indexOf(b.t),b.d,b.f,b.n,+b.on,+b.extended])})
+  return JSON.stringify({format:'rs-java-1',version:this.version,waiting:[...this.cells.values()].filter(b=>b.waiting).map(b=>key(b.p)),blocks:[...this.cells.values()].filter(b=>b.t!=='piston_head').map(b=>[...b.p,kinds.indexOf(b.t),b.d,b.f,container(b.t)?level(b):b.n,+b.on,+b.extended,...(container(b.t)?[b.count,Math.max(0,b.ready-this.tick)]:b.t==='copper_bulb'?[+!!b.high]:[])])})
  }
  static decode(raw){
-  const obj=JSON.parse(raw),w=new World()
+  const obj=JSON.parse(raw),w=new World(obj?.version??'1.20.1')
   if(obj?.format!=='rs-java-1'||!Array.isArray(obj.blocks)||obj.blocks.length>24576)throw Error('format')
   for(let row of obj.blocks){
-   if(!Array.isArray(row)||row.length!==9||!row.every(Number.isInteger))throw Error('cell')
+   if(!Array.isArray(row)||![9,10,11].includes(row.length)||!row.every(Number.isInteger))throw Error('cell')
    const [x,y,z,i,d,f,n,on,ext]=row,t=kinds[i]
    if(!t||d<0||d>(diode(t)?3:5)||f<0||f>5||(!switcher(t)&&!torch(t)&&f!==4)||n<0||n>15||t==='repeater'&&(n<1||n>4)||![0,1].includes(on)||![0,1].includes(ext)||ext&&!piston(t))throw Error('state')
    const b=w.put([x,y,z],t,d,f,n,on)
    if(!b)throw Error('position')
+   if(row.length===11&&container(t)){
+    if(row[9]<0||row[9]>capacity(t)||row[10]<0||row[10]>8)throw Error('inventory')
+    b.count=row[9];b.n=level(b);b.ready=row[10]
+   }else if(row.length===10&&t==='copper_bulb'&&[0,1].includes(row[9]))b.high=!!row[9]
+   else if(row.length!==9)throw Error('state')
    if(b.t==='stone_button'&&on)b.due=20
    if(ext){
     const q=vec(b.p,d)
@@ -285,8 +317,8 @@ class World{
   return w
  }
 }
-function sample(id){
- const w=new World(),put=(x,y,z,t,d=0,f=4,n=1,on=false)=>w.put([x,y,z],t,d,f,n,on)
+function sample(id,version=latest){
+ const w=new World(version),put=(x,y,z,t,d=0,f=4,n=1,on=false)=>w.put([x,y,z],t,d,f,n,on)
  const dust=(x,y,z)=>put(x,y,z,'redstone_wire')
  if(id===0){
   // Three delay lines share a real repeater clock driven by an inverted feedback loop.
@@ -331,9 +363,18 @@ function sample(id){
   put(-1,0,0,'barrel',0,4,12);put(0,0,0,'comparator',0,4,1,true)
   for(let x=1;x<=9;x++)dust(x,0,0)
   put(10,0,0,'redstone_lamp');put(0,0,1,'comparator',3);put(0,0,2,'barrel',0,4,5)
+ }else if(id===8){
+  put(-2,1,0,'barrel',4,4,2)
+  put(-2,0,0,'hopper',0,4,0);put(-1,0,0,'barrel',4,4,0)
+  put(-3,0,0,'lever',0,4,1,true)
+  put(0,0,0,'comparator');dust(1,0,0);put(2,0,0,'redstone_lamp')
+ }else if(id===9){
+  if(!available(version,'copper_bulb'))throw Error('version')
+  put(-2,0,0,'stone_button');put(-1,0,0,'copper_bulb');put(0,0,0,'comparator')
+  dust(1,0,0);put(2,0,0,'redstone_lamp')
  }else if(id===5){
   put(0,0,0,'piston');put(1,0,0,'stone');put(0,2,0,'stone');put(0,3,0,'lever')
  }
  w.settle();return w
 }
-if(typeof module!=='undefined')module.exports={World,sample,key,vec,DIR,kinds,names,opp,thin,piston,diode,wire,torch,switcher,valid,solid}
+if(typeof module!=='undefined')module.exports={latest,releases,available,capacity,level,World,sample,key,vec,DIR,kinds,names,opp,thin,piston,diode,wire,torch,switcher,valid,solid}

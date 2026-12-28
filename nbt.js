@@ -47,6 +47,8 @@ function blockState(w,b){
   if(t==='repeater'){a.delay=String(n);a.locked=String(b.locked)}
   if(t==='comparator')a.mode=on?'subtract':'compare'
  }
+ if(t==='hopper'){a.facing=names[d];a.enabled=String(!b.locked)}
+ if(t==='copper_bulb'){a.lit=String(on);a.powered=String(!!b.high)}
  if(t==='barrel'){a.facing=names[d];a.open='false'}
  if(piston(t)){a.facing=names[d];a.extended=String(b.extended)}
  if(t==='piston_head'){a.facing=names[d];a.type=w.near(b,opp(d))?.t==='sticky_piston'?'sticky':'normal';a.short='false'}
@@ -54,15 +56,15 @@ function blockState(w,b){
  if(t==='redstone_lamp')a.lit=String(b.lit)
  return {Name:'minecraft:'+t,...(Object.keys(a).length?{Properties:a}:{})}
 }
-function entityData(b){
+function entityData(w,b){
  if(b.t==='comparator')return {id:'minecraft:comparator',OutputSignal:b.power}
- if(b.t!=='barrel')return null
+ if(!container(b.t))return null
  const Items=[]
- let count=b.n===0?0:Math.max(1,Math.ceil((b.n-1)*1728/14))
+ let count=b.count
  while(count>0){
-  Items.push({Slot:Uint8Array.of(Items.length),id:'minecraft:stone',Count:Uint8Array.of(Math.min(64,count))});count-=64
+  Items.push({Slot:Uint8Array.of(Items.length),id:'minecraft:stone',...(w.version==='1.20.1'?{Count:Uint8Array.of(Math.min(64,count))}:{count:Math.min(64,count)})});count-=64
  }
- return {id:'minecraft:barrel',Items}
+ return {id:'minecraft:'+b.t,Items,...(b.t==='hopper'?{TransferCooldown:Math.max(0,b.ready-w.tick)}:{})}
 }
 function packStates(index,paletteSize){
  const bits=Math.max(2,Math.ceil(Math.log2(paletteSize)))
@@ -88,14 +90,14 @@ function schematic(w,lite=true,floor=true){
  for(let b of set){
   const pos=b.p.map((n,i)=>n-min[i]),s=blockState(w,b),id=JSON.stringify(s)
   if(!ids.has(id)){ids.set(id,palette.length);palette.push(s)}
-  const state=ids.get(id),nbt=entityData(b)
+  const state=ids.get(id),nbt=entityData(w,b)
   if(nbt)TileEntities.push({...nbt,x:pos[0],y:pos[1],z:pos[2]})
   indexes[(pos[1]*z+pos[2])*x+pos[0]]=state
   blocks.push({pos,state,...(nbt?{nbt}:{})})
  }
- if(!lite)return {DataVersion:3465,size,palette,blocks,entities:[]}
+ if(!lite)return {DataVersion:releases.get(w.version),size,palette,blocks,entities:[]}
  const now=BigInt(Date.now())
- return {Version:6,SubVersion:1,MinecraftDataVersion:3465,Metadata:{Name:'Redstone Studio',Author:'Redstone Studio',Description:'Java Edition 1.20.1',RegionCount:1,TimeCreated:now,TimeModified:now,TotalVolume:x*y*z,TotalBlocks:blocks.length,EnclosingSize:{x,y,z}},
+ return {Version:6,SubVersion:1,MinecraftDataVersion:releases.get(w.version),Metadata:{Name:'Redstone Studio',Author:'Redstone Studio',Description:'Java Edition '+w.version,RegionCount:1,TimeCreated:now,TimeModified:now,TotalVolume:x*y*z,TotalBlocks:blocks.length,EnclosingSize:{x,y,z}},
  Regions:{Circuit:{Position:{x:0,y:0,z:0},Size:{x,y,z},BlockStatePalette:palette,BlockStates:packStates(indexes,palette.length),TileEntities,Entities:[],PendingBlockTicks:[],PendingFluidTicks:[]}}}
 }
 async function gzipNBT(w,lite,base){
@@ -137,7 +139,10 @@ function parseNBT(bytes){
  string();return read(10)
 }
 function fromSchematic(data){
- const rows=[],w=new World(),missing=new Set()
+ const dv=data.MinecraftDataVersion??data.DataVersion
+ const version=[...releases].find(([,id])=>id===dv)?.[0]
+ if(!version)throw Error('DataVersion '+dv)
+ const rows=[],w=new World(version),missing=new Set()
  let shape
  function checkSize(){
   if(!Array.isArray(shape)||shape.length!==3||shape.some((n,i)=>!Number.isInteger(n)||n<1||n>(i===1?24:32)))throw Error('32 × 24 × 32')
@@ -170,20 +175,32 @@ function fromSchematic(data){
   let d=names.indexOf(a.facing);if(d<0)d=0
   let f=4,n=1,on=false
   if(t==='redstone_wall_torch'){t='redstone_torch';f=d;d=0}
-  if(!kinds.includes(t)){missing.add(t);continue}
+  if(!kinds.includes(t)||!available(version,t)){missing.add(t);continue}
   if(switcher(t)){f=a.face==='wall'?d:a.face==='ceiling'?5:4;on=a.powered==='true'}
   if(diode(t)||t==='observer')d=opp(d)
   if(t==='repeater')n=Number(a.delay||1)
   if(t==='comparator')on=a.mode==='subtract'
   if(t==='target')n=15
-  if(t==='barrel'){
-   const items=tile?.Items||[]
-   if(items.some(b=>b.id!=='minecraft:stone')||tile?.LootTable)throw Error('barrel: stone only')
-   n=items.length?Math.floor(14*items.reduce((s,i)=>s+Number(i.Count??i.count??0),0)/1728)+1:0
+  if(t==='copper_bulb')on=a.lit==='true'
+  let total=0
+  if(container(t)){
+   const items=tile?.Items||[],slots=new Set()
+   if(tile?.LootTable||!Array.isArray(items))throw Error('inventory')
+   for(const item of items){
+    const count=item.Count??item.count??1
+    if(item.id!=='minecraft:stone'||item.components||item.tag||!Number.isInteger(count)||count<1||count>64||!Number.isInteger(item.Slot)||item.Slot<0||item.Slot>=capacity(t)/64||slots.has(item.Slot))throw Error(t+': plain stone only')
+    slots.add(item.Slot);total+=count
+   }
+   n=level({t,count:total})
   }
   if(wire(t))on=SIDES.every(i=>a[names[i]]==='none')
   let b=w.put(p,t,d,f,n,on)
   if(!b)throw Error('position')
+  if(container(t)){
+   b.count=total
+   if(t==='hopper')b.ready=Math.max(0,Math.min(8,tile?.TransferCooldown||0))
+  }
+  if(t==='copper_bulb')b.high=a.powered==='true'
   b.extended=piston(t)&&a.extended==='true'
  }
  if(missing.size)throw Error([...missing].slice(0,5).join(', ').slice(0,100))
