@@ -278,6 +278,7 @@ function diagnostics(){
    if(b.waiting)info.push(tr('Espera un cambio vecino','Waiting for neighbor update'))
    else if(b.event)info.push(tr('Actualización pendiente','Update queued'))
   }
+  if(b.busy>world.tick)info.push(tr('En movimiento · ','Moving · ')+(b.busy-world.tick)+' t')
   if(b.blocked)info.push(tr('Movimiento bloqueado','Movement blocked'))
   if(b.quasi)info.push(tr('Cuasiconectividad','Quasi-connectivity'))
   if(b.burn>world.tick)info.push(tr('Antorcha quemada','Burned out'))
@@ -604,7 +605,7 @@ function animate(ms){
   while(elapsed>=gap&&playing){elapsed-=gap;tick()}
  }else elapsed=0
  if(spin&&!drag){yaw+=dt*.00019;dirty=true}
- if(dirty&&ms-drawAt>=16){scene();diagnostics();drawAt=ms;dirty=false}
+ if((dirty||motionActive&&playing&&!$('modal').open)&&ms-drawAt>=16){scene(playing?Math.min(1,elapsed*Number($('speed').value)/1000):0);diagnostics();drawAt=ms;dirty=false}
  requestAnimationFrame(animate)
 }
 init();requestAnimationFrame(animate)

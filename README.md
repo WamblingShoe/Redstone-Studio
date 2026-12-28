@@ -21,6 +21,12 @@ Try [hopper transport](https://wamblingshoe.github.io/Redstone-Studio/?build=8&j
 
 Release references include [26.4.1](https://www.minecraft.net/en-us/article/minecraft-java-edition-26-4-1), [26.4](https://www.minecraft.net/en-us/article/minecraft-java-edition-26-4), [26.2](https://www.minecraft.net/en-us/article/minecraft-java-edition-26-2), [1.21](https://www.minecraft.net/en-us/article/minecraft-java-edition-1-21) and [hopper mechanics](https://minecraft.wiki/w/Hopper).
 
+## Iron sorter
+
+[Run the sorter](https://wamblingshoe.github.io/Redstone-Studio/?build=10&java=26.4.1). Start input and follow the comparator, torch and output traces. The hopper in the middle holds 41 iron ingots and one stick in each remaining slot. When a matching ingot enters, the comparator goes from 2 to 3, unlocking the extraction hopper. That hopper starts and ends with one buffered ingot. The demo separates 12 iron ingots from five gold ingots and three diamonds. Keep sticks out of the input because they match the filler.
+
+Choose Use, click a hopper or barrel, then Edit slots. Select a slot, item and quantity. Apply commits the draft as one undoable edit. Filter 41 + 4 replaces the entire draft using the selected item and four fillers. The quick stone control only appears for compact stone stacks or empty inventories. See the [hopper sorter reference](https://minecraft.wiki/w/Tutorial:Hopper).
+
 ## First build
 
 1. Choose **Empty world**. Click the stone ground to place a block. Click another face to attach a lever or a redstone torch. Aim repeaters, comparators, pistons and observers with R before placing. R denotes the output direction. Observer eyes look in the opposite direction.
@@ -35,7 +41,7 @@ Release references include [26.4.1](https://www.minecraft.net/en-us/article/mine
 - **.litematic** — gzip NBT, version 6, subversion 1, data version matching the selected profile. Put the file in the instance's schematics directory. Load as a schematic, check orientation and rebuild in creative first.
 - **.nbt** — gzip Java structure. Load in a creative test world with a structure block. Unspecified positions are omitted. Include the optional foundation when the circuit needs ground support.
 - **.json** — native design. Use this to retain the editor's exact positions and settings.
-- Import accepts a single region, positive or negative extents, within 32 × 24 × 32, supported block states only. The reader bounds input size and rejects unsupported block types. Imported coordinates are centered in X/Z and start at Y 0. No entity, arbitrary block entity or scheduled tick preservation. Only the four listed DataVersion values are supported. Barrel and hopper contents use total counts of plain stone. Slots are repacked on export. Schematic placement alone may not restore contents.
+- Import accepts a single region, positive or negative extents, within 32 × 24 × 32, supported block states only. The reader bounds input size and rejects unsupported block types. Imported coordinates are centered in X/Z and start at Y 0. No entity, arbitrary block entity or scheduled tick preservation. Only the four listed DataVersion values are supported. Barrels and hoppers keep exact slot positions for 16 plain item types with stack size 64. The importer rejects unsupported item IDs and custom components. Schematic placement alone may not restore contents.
 - A design at the 24-block height limit may become 25 blocks tall with a foundation. Disable the foundation for reimport. Retract pistons before exporting if you want to rebuild from rest.
 
 ## Current fidelity
@@ -45,13 +51,13 @@ Release references include [26.4.1](https://www.minecraft.net/en-us/article/mine
 | Power | Dust shapes, ramps, attenuation, support, strong and weak power, torches and burnout | All shape and update-order edge cases |
 | Timing | Repeater delay and side lock, comparators, lamps, buttons, observer pulses | Scheduled tick priorities, sub-tick interactions and instant circuits |
 | Mechanics | Six-axis pistons, sticky retraction, adhesion, 12-block limit, quasi-power input | Exact neighbor notifications, collisions between moving assemblies, zero-tick behavior and block events |
-| Other | Hopper and barrel counts, comparator levels, copper memory, simulated arrow hits | Other items, slot layout, pickup, exact hopper chain timing, projectiles, chunks, fluids, mobs and unsupported blocks |
+| Other | Hopper and barrel slots, comparator levels, copper memory, simulated arrow hits | Other items, custom tags, item entities, exact hopper chain timing, projectiles, chunks, fluids, mobs and unsupported blocks |
 
-The simulator recomputes power across a discrete grid. Pistons sample power separately from neighbor notifications. A change to remote quasi-power can leave a piston waiting until a local update. The detector compares six neighboring states and can miss transient changes. Scheduled events use diode priority and scheduling order, with approximate ties. Observer detection is sampled. Piston movement is discrete. Do not rely on this tool alone to validate storage systems, farms, flying machines or synchronization.
+The simulator recomputes power across a discrete grid. Pistons sample power separately from neighbor notifications. A change to remote quasi-power can leave a piston waiting until a local update. The detector compares six neighboring states and can miss transient changes. Scheduled events use diode priority and scheduling order, with approximate ties. Observer detection is sampled. Piston movement is displayed across two game ticks. Logical occupancy changes at the start of motion. Do not rely on this tool alone to validate storage systems, farms, flying machines or synchronization.
 
 ## Verification
 
-Run `node check.cjs` and `node ui-test.cjs` with Node 22+ for engine, file and input regression checks. Codec tests export and read back six designs through both formats. These are internal checks, not in-game certification. For reproducible parity reports include a native JSON, Java version, orientation, game tick and expected versus observed output.
+Run `node check.cjs` and `node ui-test.cjs` with Node 22+ for engine, file and input regression checks. Codec tests cover 28 compressed round trips, including sparse mixed inventories in four profiles. These are internal checks, not in-game certification. For reproducible parity reports include a native JSON, Java version, orientation, game tick and expected versus observed output.
 
 Try the [interactive quasi-connectivity lab](https://wamblingshoe.github.io/Redstone-Studio/?build=5). Toggle the lever, add the side stone, turn off the lever and remove the stone. The two traces show lever power and piston extension. Pause and step to inspect pending events.
 

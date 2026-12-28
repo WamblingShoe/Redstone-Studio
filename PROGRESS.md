@@ -4,7 +4,7 @@ Objetivo de Ángel: construir en un mundo 3D sin capas y probar mecanismos trasl
 
 ## Estado · taller Java
 
-Rama java-workbench. Puntos 478386d, efe1e19, b912837 y 8e29ac4. Los cambios posteriores están en el historial Git. El taller sustituye el editor de capas. El archivo index.html carga sim.js, nbt.js, voxel.js y workbench.js. CSS en workbench.css. Versión de caché v7.
+Rama java-workbench. Puntos 478386d, efe1e19, b912837 y 8e29ac4. Los cambios posteriores están en el historial Git. El taller sustituye el editor de capas. El archivo index.html carga sim.js, nbt.js, voxel.js y workbench.js. CSS en workbench.css. Versión de caché v8.
 
 - sim.js implementa los estados, señales y eventos discretos. voxel.js proyecta y selecciona caras. nbt.js serializa e importa un subconjunto. workbench.js controla la edición 3D, historial, archivos, traducciones y ejemplos.
 - Ejecutar node check.cjs y node ui-test.cjs en Redstone-Studio. Pasan pruebas internas de circuitos, caras, rebobinado, selección y doce recorridos gzip. Los escenarios están en sample(0)…sample(6).
@@ -24,9 +24,15 @@ Base 9b0cda2, primer punto 3e78613. Los perfiles de Java afectan al catálogo, l
 
 Probar ?build=8&java=26.4.1 para tolvas y ?build=9&java=26.4.1 para la bombilla. Se simulan cantidades de piedra sin atributos, se reagrupan las pilas y solo se leen los cuatro DataVersion declarados. Pasan las pruebas de cambio de perfil, migración, transferencia, temporización, bloqueo, lectura del comparador, memoria y 20 recorridos comprimidos. La importación en Minecraft y Litematica sigue sin comprobarse. Los perfiles nuevos no implican validación de toda la física de cada versión.
 
+## Cuarta sesión · v8 · 28 de diciembre
+
+Base 6084750. Punto intermedio 339897d. Abrir ?build=10&java=26.4.1 y pulsar Iniciar entrada. El clasificador usa bloques normales. El filtro conserva 41 lingotes y cuatro palos. La tolva de extracción empieza y termina con un lingote. El barril recibe 12 de hierro y el descarte 5 de oro y 3 diamantes. No meter palos en la entrada. El segundo soporte sobre la antorcha de pared es cristal para evitar realimentación. El inspector permite editar 5 o 27 ranuras en un borrador, con 16 objetos apilables a 64, sin componentes personalizados. Los archivos antiguos de piedra se convierten al abrirlos. Los pistones interpolan visualmente durante dos ticks y se puede rebobinar hasta el movimiento. La ocupación lógica aún se adelanta.
+
+Pasan node check.cjs y node ui-test.cjs con conservación por tipo cada tick, cuatro perfiles, 28 recorridos comprimidos, ranuras dispersas y movimiento. Falta comparar el clasificador exportado con un mundo real. También pasa la prueba de salida llena, desbordamiento de 25 unidades y recuperación automática. El siguiente paso es comprobar orden de transferencia en cadenas y excepciones de objetos con límites 16 y 1. Medir efectos de bloques en movimiento sobre observadores.
+
 ## Cómo retomar
 
 1. Comprobar el último commit de main y java-workbench en GitHub. Trabajar desde la versión remota actualizada. La carpeta local puede contener archivos antiguos de Aurora sin seguimiento. Ignorar engine.js, studio.js, style.css, test.js y workbench.html. Ejecutar node check.cjs y node ui-test.cjs.
 2. Probar primero los dos archivos exportados en Java 26.4.1 y Litematica. Comparar en un mundo creativo de Java 1.20.1 la escalera, bloqueo, comparador, torre y pistón con alimentación diagonal. Registrar el estado por tick frente al simulador. Ver README para los límites. Si no se dispone del juego, avanzar con las pruebas de pistones en movimiento y marcar la comparación como pendiente.
-3. Ampliar las notificaciones indirectas y la prioridad de ticks. Implementar pistones en movimiento, ranuras individuales y temporización de cadenas de tolvas. Mantener el rechazo explícito de bloques no soportados.
+3. Ampliar las notificaciones indirectas y la prioridad de ticks. Mejorar la ocupación durante el movimiento y la temporización de cadenas de tolvas. Mantener el rechazo explícito de bloques no soportados.
 4. Guardar avances en java-workbench y actualizar main sin forzar solo si ambas ramas contienen los cambios previos. Actualizar este documento con resultados y siguiente prueba.

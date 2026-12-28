@@ -103,6 +103,23 @@ for(const v of ['26.4.1','26.2','1.21.11','1.20.1']){
  assert.deepEqual(demo.get([0,3,1]).slots.slice(0,2),[stack(2,5),stack(3,3)])
  assert.equal(World.decode(demo.encode()).encode(),demo.encode())
 }
+{
+ const lab=sample(10)
+ const full=lab.get([-1,1,0]),buffer=lab.get([0,1,0]),filter=lab.get([0,2,0])
+ inventory(full,Array(27).fill(stack(1,64)))
+ inventory(buffer,Array(5).fill(stack(1,64)))
+ inventory(lab.get([0,4,0]),[stack(1,48),...Array(26).fill(0)])
+ const initial=totals(lab)
+ advance(lab,8);lab.use(lab.get([-2,3,0]));advance(lab,430)
+ assert.deepEqual(totals(lab),initial)
+ assert.equal(filter.slots[0],stack(1,64))
+ assert.equal(lab.get([1,2,0]).power,3)
+ assert.equal(lab.get([0,3,1]).count,25)
+ inventory(full,Array(27).fill(0));advance(lab,250)
+ assert.equal(filter.slots[0],stack(1,41))
+ assert.equal(full.count,23)
+ console.log('PASS: full output, saturated filter, overflow and automatic recovery')
+}
 const bad=JSON.parse(sample(10).encode());bad.blocks[0][11]=99999
 assert.throws(()=>World.decode(JSON.stringify(bad)))
 console.log('PASS: iron sorter, exact slot order, threshold and per-tick conservation in four profiles')

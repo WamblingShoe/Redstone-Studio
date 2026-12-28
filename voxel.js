@@ -103,6 +103,14 @@ function cube(p,size,tex,b){
   if(b)hits.push({points,d,b})
  }
 }
+// Grid occupancy remains discrete. Display positions interpolate over two game ticks.
+let fraction=0,motionActive=false
+function visualPosition(b){
+ if(!b.slide)return b.p
+ const left=Math.max(0,1-(world.tick-b.slide.start+fraction)/2)
+ if(left)motionActive=true
+ return vec(b.p,opp(b.slide.d),left)
+}
 function drawBlock(b,p=b.p){
  const {t,d,f,n,power}=b
  const axis=(j,a,b,c)=>j<4?j%2?[a,b,c]:[c,b,a]:[a,c,b]
@@ -150,7 +158,14 @@ function drawBlock(b,p=b.p){
   box(vec(p,d,.375),axis(d,1,1,.25),k=>k===d&&root?.t==='sticky_piston'?'green':'front')
  }else if(piston(t)){
   box(vec(p,opp(d),.125),axis(d,1,1,.75),'case')
-  if(!b.extended)box(vec(p,d,.375),axis(d,1,1,.25),k=>k===d&&t==='sticky_piston'?'green':'front')
+  if(!b.extended){
+   const reach=b.retracted===undefined?0:Math.max(0,1-(world.tick-b.retracted+fraction)/2)
+   if(reach){
+    motionActive=true
+    box(vec(p,d,.25+reach/2),axis(d,.27,.27,reach),'wood')
+   }
+   box(vec(p,d,.375+reach),axis(d,1,1,.25),k=>k===d&&t==='sticky_piston'?'green':'front')
+  }
  }else if(t==='observer'){
   box(p,[1,1,1],k=>k===d?(power?'pin':'back'):k===opp(d)?'sensor':'case')
   if(d<4){
@@ -172,7 +187,8 @@ function drawBlock(b,p=b.p){
   if(b.lit)glow(p,'#ffbc4c55',1.15)
  }else box(p,[1,1,1],t)
 }
-function scene(){
+function scene(phase=0){
+ fraction=phase;motionActive=false
  basis();hits=[]
  const bg=ctx.createRadialGradient(W*.5,H*.48,0,W*.5,H*.48,Math.max(W,H)*.69)
  bg.addColorStop(0,'#2c4052');bg.addColorStop(1,'#0c121e');ctx.fillStyle=bg;ctx.fillRect(0,0,W,H)
@@ -184,15 +200,15 @@ function scene(){
    line(pos([-16.5,y,i]),pos([15.5,y,i]),c,1)
   }
   if(elev>0)for(let b of world.cells.values())if(b.p[1]<=cut){
-   const [x,h,z]=b.p
+   const [x,h,z]=visualPosition(b)
    path([[x-.47,y,z-.47],[x+.47,y,z-.47],[x+.47,y,z+.47],[x-.47,y,z+.47]].map(pos),h?'#030a151c':'#02051344')
   }
  }
  const sorted=[...world.cells.values()].filter(b=>b.p[1]<=cut).sort((a,b)=>dot(a.p,camera[2])-dot(b.p,camera[2]))
  for(let b of sorted){
-  const [x,y]=pos(b.p)
+  const visual=visualPosition(b),[x,y]=pos(visual)
   if(x<-zoom||x>W+zoom||y<-zoom||y>H+zoom)continue
-  drawBlock(b)
+  drawBlock(b,visual)
  }
  if(levels)for(const b of sorted)if(wire(b.t)||diode(b.t)){
   const [x,y]=pos(vec(b.p,5,.24))
@@ -203,7 +219,7 @@ function scene(){
   const [x,y]=pos(vec(b.p,4,.72));ctx.fillStyle='#ff5a47';ctx.textAlign='center';ctx.font='bold 19px monospace';ctx.fillText('!',x,y)
  }
  if(selected&&selected[1]<=cut&&world.get(selected)){
-  for(let [points] of sides(selected,[1.014,1.014,1.014]))path(points,null,'#8bdac8a6',1.25)
+  for(let [points] of sides(visualPosition(world.get(selected)),[1.014,1.014,1.014]))path(points,null,'#8bdac8a6',1.25)
  }
  if(aim){
   if(aim.points)path(aim.points,'#8ccfff41','#c7e9ff',1.6)

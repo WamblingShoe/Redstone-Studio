@@ -233,6 +233,7 @@ class World{
   for(let b of group)this.cells.delete(key(b.p))
   for(let b of group){
    if(broken.has(b)){this.drops.push(b.p);continue}
+   b.slide={start:this.tick,d};b.busy=this.tick+2
    b.p=vec(b.p,d);this.cells.set(key(b.p),b);this.moved.push([key(b.p),d])
   }
   return true
@@ -245,10 +246,11 @@ class World{
   if(on===b.extended)return
   if(on){
    if(!valid(pos)||!this.shift(this.get(pos),b.d,b,false)){b.blocked=true;return}
-   this.cells.set(key(pos),fresh(pos,'piston_head',b.d));b.extended=true;b.since=this.tick
+   const head=fresh(pos,'piston_head',b.d)
+   head.slide={start:this.tick,d:b.d};this.cells.set(key(pos),head);b.extended=true;b.since=this.tick
    this.moved.push([key(pos),b.d])
   }else{
-   this.cells.delete(key(pos));b.extended=false
+   this.cells.delete(key(pos));b.extended=false;b.retracted=this.tick
    if(b.t==='sticky_piston'&&this.tick-b.since>2)this.shift(this.get(vec(pos,b.d)),opp(b.d),b,true)
   }
   b.busy=this.tick+2
@@ -278,6 +280,7 @@ class World{
  }
  step(){
   this.moved=[];this.drops=[];this.settle();this.tick++
+  for(const b of this.cells.values())if(b.slide&&this.tick>=b.slide.start+2)delete b.slide
   const due=[...this.cells.values()].filter(b=>b.due&&b.due<=this.tick)
   due.sort((a,b)=>a.due-b.due||(a.priority||0)-(b.priority||0)||(a.order||0)-(b.order||0))
   for(const b of due){
