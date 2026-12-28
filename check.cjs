@@ -177,6 +177,7 @@ vm.runInNewContext(fs.readFileSync(__dirname+'/sim.js','utf8')+'\n'+fs.readFileS
   const original=sample(10,v)
   const src=original.get([0,4,0])
   inventory(src,[...items.slice(0,24).map((_,i)=>stack(i,Math.min(limitOf(i),i+1))),0,0,stack(1,64)])
+  inventory(original.get([-1,1,0]),[...items.slice(24).map((_,i)=>stack(i+24,64)),...Array(23).fill(0)])
   const restored=await loadNBT(await gzipNBT(original,lite,false))
   const slots=w=>[...w.cells.values()].filter(b=>b.slots).map(b=>b.slots.join()).sort().join('|')
   assert.equal(slots(restored),slots(original))

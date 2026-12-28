@@ -6,6 +6,20 @@ A browser-based redstone prototyping tool with **Minecraft Java Edition 26.4.1**
 
 **Experimental simulation.** This is an independent approximation, not the Java Edition engine. Use a test world to verify timing-sensitive circuits. No affiliation with Mojang or Microsoft. All materials are original procedural drawings.
 
+## Studio 9 · circuit lab
+
+[Open the AND gate](https://wamblingshoe.github.io/Redstone-Studio/?build=11&java=26.4.1). Open **Tests**, leave the lamp selected, enter **0001** and run. The two lever inputs are enumerated in binary order. A nonzero output counts as high. Each row forks the current simulation and samples after the chosen number of game ticks. Increase the interval for slow circuits. A passing table describes these samples only.
+
+- **Tests** runs the truth table for up to five levers or applies a timed pulse to a switch in a separate worker. Select an output or the pinned probes. With no stimulus, record the circuit running freely. Export samples as CSV.
+- **Signals** displays recent traces with period, last complete pulse width, high percentage and edges. Select a row to rewind. A period requires three equally spaced rising edges.
+- **Review** locates possible issues including depleted dust lines, open inputs, locked hoppers, blocked pistons and burned torches. Inspect each observation in context.
+- **Build guide** offsets coordinates to a world origin, filters by height and lists relevant settings, supports and container contents. Check mounting order before powering. The first 500 rows appear on screen. CSV includes all rows in the selected range.
+- **Materials** includes stored items separately from placed parts and computes whole stacks and remainders. Fixed floor excluded.
+- **3D edit** fills empty space, builds a shell, replaces a material or repeats a module with spacing. Specify two corners with Select or coordinates. Collisions and unsupported parts cancel the whole operation. Undo reverts the entire batch.
+- Search by localized name or identifier using **/**. Alt-click to pick a block and its orientation. Use the camera menu for seven fixed angles. History keeps up to 12 previous local autosaves within a size budget. Download JSON for durable backups.
+
+Try [stack sizes](https://wamblingshoe.github.io/Redstone-Studio/?build=12) to compare stone, ender pearls and minecarts. The comparator measures [relative fullness](https://techmcdocs.github.io/pages/GameMechanics/ComparatorSignalStrength/). The 41 + 4 preset is available for 64-stack items only.
+
 ## Java profiles
 
 Select a release in the header. Each project keeps its profile in JSON and share links. Older unversioned designs open as 1.20.1. Incompatible changes are refused without removing blocks. All builds share an approximate simulation core. Version profiles cover these tested differences, not every patch or engine change.
@@ -41,7 +55,7 @@ Choose Use, click a hopper or barrel, then Edit slots. Select a slot, item and q
 - **.litematic** — gzip NBT, version 6, subversion 1, data version matching the selected profile. Put the file in the instance's schematics directory. Load as a schematic, check orientation and rebuild in creative first.
 - **.nbt** — gzip Java structure. Load in a creative test world with a structure block. Unspecified positions are omitted. Include the optional foundation when the circuit needs ground support.
 - **.json** — native design. Use this to retain the editor's exact positions and settings.
-- Import accepts a single region, positive or negative extents, within 32 × 24 × 32, supported block states only. The reader bounds input size and rejects unsupported block types. Imported coordinates are centered in X/Z and start at Y 0. No entity, arbitrary block entity or scheduled tick preservation. Only the four listed DataVersion values are supported. Barrels and hoppers keep exact slot positions for 16 plain item types with stack size 64. The importer rejects unsupported item IDs and custom components. Schematic placement alone may not restore contents.
+- Import accepts a single region, positive or negative extents, within 32 × 24 × 32, supported block states only. The reader bounds input size and rejects unsupported block types. Imported coordinates are centered in X/Z and start at Y 0. No entity, arbitrary block entity or scheduled tick preservation. Only the four listed DataVersion values are supported. Barrels and hoppers keep exact slot positions for 28 plain item types with stack sizes 1, 16 or 64. The importer rejects unsupported item IDs and custom components. Schematic placement alone may not restore contents.
 - A design at the 24-block height limit may become 25 blocks tall with a foundation. Disable the foundation for reimport. Retract pistons before exporting if you want to rebuild from rest.
 
 ## Current fidelity

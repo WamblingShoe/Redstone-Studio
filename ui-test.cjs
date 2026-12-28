@@ -1,6 +1,6 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict')
 const noop=()=>{},ctx=new Proxy({createRadialGradient:()=>({addColorStop:noop})},{get:(o,k)=>o[k]||noop})
-function element(){return {value:'',checkValidity:()=>true,setAttribute:noop,showModal(){this.open=true},close(){this.open=false},getContext:()=>ctx,children:[],dataset:{},style:{},classList:{toggle:noop,remove:noop},getBoundingClientRect:()=>({width:980,height:700,left:0,top:0}),append(...a){this.children.push(...a)},replaceChildren(...a){this.children=a;this.lastChild=a.at(-1)},setPointerCapture:noop,click(){this.onclick?.()},set innerHTML(s){this.children=[]}}}
+function element(){return {value:'',checkValidity:()=>true,setAttribute:noop,showModal(){this.open=true},close(){this.open=false},getContext:()=>ctx,children:[],dataset:{},style:{},classList:{add:noop,toggle:noop,remove:noop},getBoundingClientRect:()=>({width:980,height:700,left:0,top:0}),append(...a){this.children.push(...a)},replaceChildren(...a){this.children=a;this.lastChild=a.at(-1)},setPointerCapture:noop,click(){this.onclick?.()},set innerHTML(s){this.children=[]}}}
 const els={}
 let env={assert,console,structuredClone,TextEncoder,URLSearchParams,Option:function(){},localStorage:{getItem:()=>null,setItem:noop},navigator:{language:'es'},document:{documentElement:{},getElementById:id=>els[id]??=element(),createElement:element},window:{},location:{hash:'',search:''},devicePixelRatio:1,requestAnimationFrame:noop,clearTimeout:noop,setTimeout:noop}
 vm.runInNewContext(['sim.js','nbt.js','voxel.js','workbench.js','lab.js','tools.js'].map(x=>fs.readFileSync(__dirname+'/'+x,'utf8')).join('\n;\n')+`
@@ -83,5 +83,19 @@ assert.equal(batch(empty,[0,0,0],[2,2,2],'shell','stone').changed,26)
 assert.ok(bill(sample(10)).some(r=>r[0]==='iron_ingot'&&r[1]===54))
 assert.ok(reviewWorld(sample(8)).some(r=>r[0]==='locked'))
 console.log('PASS: isolated truth table, pulse, timing, bulk operations, bill and review')
+for(let i=0;i<6;i++)studioTab(i)
+for(let i of [11,12]){loadWorld(sample(i),i);scene();diagnostics()}
+$('search9').value='tolva';search9()
+assert.equal($('palette').children.filter(a=>!a.hidden).length,1)
+$('search9').value='';search9()
+console.log('PASS: six panels, both new samples and palette search')
 console.log('PASS: camera, placement on top and side faces, power through support, rollback, volume copy')
 `,env)
+
+let results
+const sandbox=vm.createContext({structuredClone,onmessage:null,postMessage:rows=>results=rows,importScripts:(...paths)=>paths.forEach(p=>vm.runInContext(fs.readFileSync(__dirname+'/'+p.split('?')[0],'utf8'),sandbox))})
+vm.runInContext(fs.readFileSync(__dirname+'/runner.js','utf8'),sandbox)
+const design=require('./sim').sample(11)
+sandbox.onmessage({data:{logic:true,args:[[[-3,0,-2],[-3,0,2]],[[4,0,0]],20],version:design.version,cells:design.cells,serial:design.serial,tick:design.tick}})
+assert.equal(results.map(r=>r.values[0]).join(),'0,0,0,15')
+console.log('PASS: standalone worker entry and test results')

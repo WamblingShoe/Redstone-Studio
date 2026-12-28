@@ -56,7 +56,8 @@ function experiment(){
  const first=candidate.find(b=>b.t==='redstone_lamp')||candidate.find(b=>b===cur())||candidate[0]
  if(!first){root.append(ui('p',tr('Añade una salida al circuito o prueba la puerta AND.','Add an output or try the AND gate.')),makeButton(tr('Abrir puerta AND','Open AND gate'),()=>{$('modal').close();loadWorld(sample(11,world.version),11,true)}));return}
  const options=candidate.map(b=>[key(b.p),nameAt(b)])
- const output=select9([['pins',tr('Sondas fijadas','Pinned probes')],...options],pins.length&&world.get(pins.at(-1))===first?'pins':key(first.p))
+ const output=select9([['pins',tr('Sondas fijadas','Pinned probes')],...options],key(first.p))
+ const expected=ui('input');expected.placeholder=tr('Opcional · ej. 0001','Optional · e.g. 0001');expected.maxLength=32
  const delay=numeric(20,1,100),start=numeric(8,1,64),width=numeric(4,1,128),span=numeric(64,2,512)
  const desc=ui('p'),params=line9(),result=ui('div')
  const run=makeButton(tr('Ejecutar prueba','Run test'),launch);run.className='hot'
@@ -65,7 +66,7 @@ function experiment(){
   stopLab();run.disabled=false;result.replaceChildren()
   const logic=kind.value==='logic',button=world.cells.get(+source.value)?.t==='stone_button'
   desc.textContent=logic?tr('Prueba todas las combinaciones de hasta cinco palancas. Cada fila parte de una copia independiente y muestra la señal al final del intervalo.','Tests all combinations of up to five levers. Each row starts with a separate copy and samples at the end of the interval.'):tr('Simula en una copia. La palanca empieza apagada. Los botones mantienen su duración propia.','Runs in a copy. The lever starts off. Buttons use their own duration.')
-  params.replaceChildren(...(logic?[field9(tr('Ticks por fila','Ticks per row'),delay)]:[field9(tr('Entrada','Input'),source),field9(tr('Inicio','Start'),start),field9(tr('Ancho','Width'),width),field9(tr('Duración','Duration'),span)]))
+  params.replaceChildren(...(logic?[field9(tr('Ticks por fila','Ticks per row'),delay),field9(tr('Salida binaria esperada','Expected binary output'),expected)]:[field9(tr('Entrada','Input'),source),field9(tr('Inicio','Start'),start),field9(tr('Ancho','Width'),width),field9(tr('Duración','Duration'),span)]))
   width.disabled=button||source.value==='none';start.disabled=source.value==='none'
  }
  kind.onchange=source.onchange=output.onchange=change
@@ -74,6 +75,8 @@ function experiment(){
   const logic=kind.value==='logic',outs=output.value==='pins'?pins.map(p=>p.slice()):[world.cells.get(+output.value).p],input=world.cells.get(+source.value)?.p
   if(!outs.length||logic&&(!levers.length||levers.length>5)){result.textContent=tr('Selecciona una salida y usa entre 1 y 5 palancas para la tabla.','Choose an output and use 1–5 levers for the table.');return}
   if([delay,start,width,span].some(a=>!a.checkValidity()||a.value==='')||!logic&&input&&+start.value>=+span.value){result.textContent=tr('Revisa los intervalos. El inicio debe preceder al final.','Check ranges. Start must precede the end.');return}
+  const goal=logic?expected.value.trim():''
+  if(goal&&(outs.length!==1||!/^[01]+$/.test(goal)||goal.length!==2**levers.length)){result.textContent=tr('Selecciona una salida y escribe un bit por combinación.','Select a single output and enter one bit per combination.');return}
   run.disabled=true;result.textContent=tr('Calculando en una copia…','Running in a copy…')
   const args=logic?[levers.map(b=>b.p),outs,+delay.value]:[input,outs,+start.value,+width.value,+span.value]
   const worker=runningLab=new Worker('runner.js?v=9')
@@ -83,6 +86,16 @@ function experiment(){
    const headings=outs.map(p=>p.join(' ')),data=e.data
    const rows=logic?[[...levers.map(b=>b.p.join(' ')),...headings,tr('Último cambio (t)','Last change (t)')],...data.map(r=>[...r.bits,...r.values,r.last])]:[['t',...(input?[input.join(' ')]:[]),...headings],...data]
    result.replaceChildren(ui('p',logic?tr('Entradas 0/1 · Salidas 0–15 · Coordenadas X Y Z','Inputs 0/1 · Outputs 0–15 · Coordinates X Y Z'):tr('Lecturas por tick · Coordenadas X Y Z','Readings per tick · Coordinates X Y Z')))
+   if(goal){
+    let passed=0
+    rows[0].push(tr('Esperado','Expected'),tr('Resultado','Result'))
+    data.forEach((r,i)=>{
+     const ok=Number(!!r.values[0])===Number(goal[i])
+     if(ok)passed++
+     rows[i+1].push(goal[i],ok?'✓ OK':tr('✕ FALLO','✕ FAIL'))
+    })
+    result.append(ui('h2',passed+' / '+goal.length+tr(' correctas',' passed')))
+   }
    if(!logic)result.append(plot9(rows))
    result.append(table9(rows),makeButton('↓ CSV',()=>csv9(rows,logic?'truth-table':'pulse')))
   }
