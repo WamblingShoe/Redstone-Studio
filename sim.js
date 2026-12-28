@@ -9,11 +9,30 @@ const solid=['snow_bricks','sulfur','cinnabar','stone','white_wool','red_wool','
 const torch=t=>t==='redstone_torch',piston=t=>t==='piston'||t==='sticky_piston',diode=t=>t==='repeater'||t==='comparator'
 const wire=t=>t==='redstone_wire',glue=t=>t==='slime_block'||t==='honey_block',switcher=t=>t==='lever'||t==='stone_button'
 const thin=t=>wire(t)||diode(t)||switcher(t)||torch(t)
-const full=t=>solid.includes(t)||['copper_bulb','glass','honey_block','redstone_block','observer','piston','sticky_piston'].includes(t)
+const full=t=>bulk.has(t)||['copper_bulb','glass','honey_block','redstone_block','observer','piston','sticky_piston'].includes(t)
 const kinds=['stone','glass','white_wool','red_wool','cyan_wool','obsidian','redstone_wire','redstone_torch','lever','stone_button','redstone_block','repeater','comparator','observer','redstone_lamp','piston','sticky_piston','slime_block','honey_block','target','barrel','hopper','copper_bulb','sulfur','cinnabar','snow_bricks']
-const releases=new Map([['26.4.1',5141],['26.2',4903],['1.21.11',4671],['1.20.1',3465]])
-const latest='26.4.1'
-const available=(v,t)=>releases.has(v)&&releases.get(v)>=({copper_bulb:4671,sulfur:4903,cinnabar:4903,snow_bricks:5141}[t]||3465)
+const registry=typeof RegistryData==='undefined'?require('./registry'):RegistryData
+const coreKinds=kinds.slice()
+const profiles=new Map(registry.profiles.map(([id,channel,dv,index,approx])=>[id,{channel,dv,blocks:registry.sets[index],approx}]))
+const releases=new Map([...profiles].map(([id,p])=>[id,p.dv]))
+const latest=registry.profiles.find(r=>!r[1])[0]
+const available=(v,t)=>!!profiles.get(v)&&(t==='use'||t==='erase'||profiles.get(v).blocks.has(t))
+const generated=['air','cave_air','void_air','piston_head','moving_piston','redstone_wall_torch']
+const modelOnly=t=>!coreKinds.includes(t)&&!generated.includes(t)&&registryNames.has(t)
+const registryNames=new Set(registry.ids)
+const bulk=new Set(solid)
+for(const t of registry.ids){
+ if(!modelOnly(t))continue
+ kinds.push(t)
+ if(/(_wool|_concrete|_terracotta|_planks|_log|_wood|_bricks|_ore|_stone|_hyphae|_stem|_sandstone|_basalt|_coral_block|_tiles)$/.test(t)&&!/(mushroom|pumpkin|melon)_stem/.test(t)||/^(cobblestone|mossy_cobblestone|dirt|grass_block|gravel|sand|bedrock|diorite|andesite|granite|clay|netherrack|deepslate|bricks|sandstone|end_stone|blackstone|tuff|calcite|quartz_block|iron_block|gold_block|diamond_block|netherite_block|emerald_block|lapis_block|coal_block|copper_block|snow_block|crafting_table|polished_andesite|polished_granite|polished_diorite)$/.test(t))bulk.add(t)
+}
+const sampleNeeds=[
+ 'redstone_wire stone repeater glass cyan_wool white_wool redstone_torch redstone_lamp',
+ 'stone redstone_torch redstone_lamp lever','lever redstone_wire sticky_piston slime_block honey_block white_wool observer redstone_lamp',
+ 'lever redstone_wire repeater redstone_lamp','barrel comparator redstone_wire redstone_lamp','piston stone lever','','',
+ 'barrel hopper lever comparator redstone_wire redstone_lamp','stone_button copper_bulb comparator redstone_wire redstone_lamp',
+ 'hopper barrel stone lever comparator glass white_wool repeater redstone_torch redstone_wire','stone lever redstone_torch redstone_wire redstone_lamp','hopper comparator redstone_wire redstone_lamp']
+const canSample=(i,v)=>sampleNeeds[i]!==undefined&&sampleNeeds[i].split(' ').every(t=>!t||available(v,t))
 const container=t=>t==='barrel'||t==='hopper'
 const capacity=t=>t==='hopper'?320:1728
 // Stable inventory codes. Zero is empty. The identifier stride stays at 64 for v8 saves.
@@ -87,12 +106,12 @@ class World{
    const a=this.near(b,d),t=a?.t
    if(wire(t)||switcher(t)||torch(t)||t==='target'||t==='redstone_block'||diode(t)&&d%2===a.d%2||t==='observer'&&a.d===opp(d))mask|=1<<d
    if(wire(t))edges.push(a)
-   else if(full(t)&&!solid.includes(this.near(b,4)?.t)&&wire(this.near(a,4)?.t)){
+   else if(full(t)&&!bulk.has(this.near(b,4)?.t)&&wire(this.near(a,4)?.t)){
     mask|=1<<d;up|=1<<d;edges.push(this.near(a,4))
    }
-   if(!solid.includes(t)&&wire(this.get(vec(vec(b.p,d),5))?.t)){
+   if(!bulk.has(t)&&wire(this.get(vec(vec(b.p,d),5))?.t)){
     const low=this.get(vec(vec(b.p,d),5))
-    if(solid.includes(this.near(b,5)?.t)){edges.push(low);mask|=1<<d}
+    if(bulk.has(this.near(b,5)?.t)){edges.push(low);mask|=1<<d}
    }
   }
   if(mask)b.on=false
@@ -161,7 +180,7 @@ class World{
    const d=switcher(b.t)?opp(b.f):torch(b.t)?4:diode(b.t)||b.t==='observer'?b.d:-1
    if(d<0)continue
    const a=this.near(b,d)
-   if(a&&solid.includes(a.t))a.strong=Math.max(a.strong,b.power)
+   if(a&&bulk.has(a.t))a.strong=Math.max(a.strong,b.power)
   }
   const graph=new Map()
   for(let b of dust){
@@ -174,7 +193,7 @@ class World{
   }
   for(let b of dust)if(b.power)for(let d of ALL){
    const a=this.near(b,d)
-   if(solid.includes(a?.t))a.weak=Math.max(a.weak,this.emits(b,d))
+   if(bulk.has(a?.t))a.weak=Math.max(a.weak,this.emits(b,d))
   }
   for(let b of this.cells.values()){
    if(b.t==='hopper')b.locked=!!this.max(b)
@@ -192,7 +211,7 @@ class World{
     if(wire(rear?.t))input=rear.power
     if(b.t==='comparator'){
      if(analog(rear)!==null)input=analog(rear)
-     else if(solid.includes(rear?.t)&&input<15){let c=this.near(rear,opp(b.d));if(analog(c)!==null)input=analog(c)}
+     else if(bulk.has(rear?.t)&&input<15){let c=this.near(rear,opp(b.d));if(analog(c)!==null)input=analog(c)}
     }
     let side=0
     for(let d of [(b.d+1)%4,(b.d+3)%4]){
@@ -318,14 +337,14 @@ class World{
   return Math.max(b.strong,b.weak,b.power)
  }
  encode(){
-  return JSON.stringify({format:'rs-java-1',version:this.version,waiting:[...this.cells.values()].filter(b=>b.waiting).map(b=>key(b.p)),blocks:[...this.cells.values()].filter(b=>b.t!=='piston_head').map(b=>[...b.p,kinds.indexOf(b.t),b.d,b.f,container(b.t)?level(b):b.n,+b.on,+b.extended,...(container(b.t)?[b.count,Math.max(0,b.ready-this.tick),...b.slots]:b.t==='copper_bulb'?[+!!b.high]:[])])})
+  return JSON.stringify({format:'rs-java-1',version:this.version,waiting:[...this.cells.values()].filter(b=>b.waiting).map(b=>key(b.p)),blocks:[...this.cells.values()].filter(b=>b.t!=='piston_head').map(b=>[...b.p,modelOnly(b.t)?b.t:coreKinds.indexOf(b.t),b.d,b.f,container(b.t)?level(b):b.n,+b.on,+b.extended,...(container(b.t)?[b.count,Math.max(0,b.ready-this.tick),...b.slots]:b.t==='copper_bulb'?[+!!b.high]:[])])})
  }
  static decode(raw){
   const obj=JSON.parse(raw),w=new World(obj?.version??'1.20.1')
   if(obj?.format!=='rs-java-1'||!Array.isArray(obj.blocks)||obj.blocks.length>24576)throw Error('format')
   for(let row of obj.blocks){
-   if(!Array.isArray(row)||![9,10,11,16,38].includes(row.length)||!row.every(Number.isInteger))throw Error('cell')
-   const [x,y,z,i,d,f,n,on,ext]=row,t=kinds[i]
+   if(!Array.isArray(row)||![9,10,11,16,38].includes(row.length)||!row.every((v,i)=>Number.isInteger(v)||i===3&&typeof v==='string'&&modelOnly(v)))throw Error('cell')
+   const [x,y,z,i,d,f,n,on,ext]=row,t=typeof i==='string'?i:coreKinds[i]
    if(!t||d<0||d>(diode(t)?3:5)||f<0||f>5||(!switcher(t)&&!torch(t)&&f!==4)||n<0||n>15||t==='repeater'&&(n<1||n>4)||![0,1].includes(on)||![0,1].includes(ext)||ext&&!piston(t))throw Error('state')
    const b=w.put([x,y,z],t,d,f,n,on)
    if(!b)throw Error('position')
@@ -353,6 +372,7 @@ class World{
  }
 }
 function sample(id,version=latest){
+ if(!canSample(id,version))throw Error('version')
  const w=new World(version),put=(x,y,z,t,d=0,f=4,n=1,on=false)=>w.put([x,y,z],t,d,f,n,on)
  const dust=(x,y,z)=>put(x,y,z,'redstone_wire')
  if(id===0){
@@ -438,4 +458,4 @@ function sample(id,version=latest){
  }
  w.settle();return w
 }
-if(typeof module!=='undefined')module.exports={limitOf,fullness,stack,itemId,items,units,inventory,latest,releases,available,capacity,level,World,sample,key,vec,DIR,kinds,names,opp,thin,piston,diode,wire,torch,switcher,valid,solid}
+if(typeof module!=='undefined')module.exports={profiles,canSample,modelOnly,generated,coreKinds,limitOf,fullness,stack,itemId,items,units,inventory,latest,releases,available,capacity,level,World,sample,key,vec,DIR,kinds,names,opp,thin,piston,diode,wire,torch,switcher,valid,solid}

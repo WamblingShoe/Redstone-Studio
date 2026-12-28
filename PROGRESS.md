@@ -2,9 +2,17 @@
 
 Objetivo de Ángel: construir en un mundo 3D sin capas y probar mecanismos trasladables a Minecraft Java, sin componentes inventados. Trabajo autorizado en WamblingShoe/Redstone-Studio con GitHub Pages sobre main. Rama de seguridad archive/aurora-4.1, commit 5dd03df475e6b9b76cc57c0c4cd1167e2fc4e605. No sobrescribir guardados antiguos redstone.v1 ni rs.projects.v1. No publicar recursos del juego. El perfil predeterminado ahora es Java 26.4.1 (5141). No asegurar paridad sin comprobar en el juego.
 
+## Studio 10 · catálogo Java
+
+Checkpoint 245790b de datos en java-workbench. registry.js almacena 936 entradas del manifiesto hasta 26.4.1, 125 paletas y 1.524 ID distintos. La última versión tiene 1.311 entradas. 482 perfiles usan listas directas y 454 son reconstrucciones marcadas ≈. Fuentes, exclusiones experimentales y alcance en README. La versión cambia el catálogo y el DataVersion. La simulación sigue siendo compartida. Los 26 tipos originales conservan los índices JSON. Los nuevos guardan su identificador de texto. Los estados técnicos se consultan en el catálogo. Las maquetas carecen de mecánicas específicas y usan estados predeterminados en NBT.
+
+Pruebas locales con Node 24. node catalog-test.cjs recorre los 936 perfiles y comprueba 18 cambios históricos, el guardado de maquetas y ejemplos por paleta. node check.cjs incluye 120 transferencias comprimidas internas. node ui-test.cjs comprueba el catálogo, búsqueda exacta, colocación, perfiles antiguos y worker. Falta contraste dentro del juego.
+
+Siguiente tarea de datos. Sustituir perfiles aproximados por registros verificables, priorizando 1.12.2 y anteriores, variantes por metadatos, snapshots de 1.13 y versiones especiales. Conservar la marca ≈ donde falten datos. Ampliar soporte de estados, inventarios y mecanismos antes de afirmar equivalencia. Revisar la cabecera del manifiesto en cada actualización. Mantener el orden de coreKinds y comprobar la migración JSON.
+
 ## Estado · taller Java
 
-Rama java-workbench. Puntos 478386d, efe1e19, b912837 y 8e29ac4. Los cambios posteriores están en el historial Git. El taller sustituye el editor de capas. El archivo index.html carga sim.js, nbt.js, voxel.js y workbench.js. CSS en workbench.css. Versión de caché v9.
+Rama java-workbench. Puntos 478386d, efe1e19, b912837 y 8e29ac4. Los cambios posteriores están en el historial Git. El taller sustituye el editor de capas. El archivo index.html carga registry.js, catalog.js, sim.js, nbt.js, voxel.js y workbench.js. CSS en workbench.css. Versión de caché v10.
 
 - sim.js implementa los estados, señales y eventos discretos. voxel.js proyecta y selecciona caras. nbt.js serializa e importa un subconjunto. workbench.js controla la edición 3D, historial, archivos, traducciones y ejemplos.
 - Ejecutar node check.cjs y node ui-test.cjs en Redstone-Studio. Pasan pruebas internas de circuitos, caras, rebobinado, selección y doce recorridos gzip. Los escenarios están en sample(0)…sample(6).

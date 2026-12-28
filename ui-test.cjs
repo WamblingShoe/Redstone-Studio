@@ -3,7 +3,7 @@ const noop=()=>{},ctx=new Proxy({createRadialGradient:()=>({addColorStop:noop})}
 function element(){return {value:'',checkValidity:()=>true,setAttribute:noop,showModal(){this.open=true},close(){this.open=false},getContext:()=>ctx,children:[],dataset:{},style:{},classList:{add:noop,toggle:noop,remove:noop},getBoundingClientRect:()=>({width:980,height:700,left:0,top:0}),append(...a){this.children.push(...a)},replaceChildren(...a){this.children=a;this.lastChild=a.at(-1)},setPointerCapture:noop,click(){this.onclick?.()},set innerHTML(s){this.children=[]}}}
 const els={}
 let env={assert,console,structuredClone,TextEncoder,URLSearchParams,Option:function(){},localStorage:{getItem:()=>null,setItem:noop},navigator:{language:'es'},document:{documentElement:{},getElementById:id=>els[id]??=element(),createElement:element},window:{},location:{hash:'',search:''},devicePixelRatio:1,requestAnimationFrame:noop,clearTimeout:noop,setTimeout:noop}
-vm.runInNewContext(['sim.js','nbt.js','voxel.js','workbench.js','lab.js','tools.js'].map(x=>fs.readFileSync(__dirname+'/'+x,'utf8')).join('\n;\n')+`
+vm.runInNewContext(['registry.js','sim.js','catalog.js','nbt.js','voxel.js','workbench.js','lab.js','tools.js'].map(x=>fs.readFileSync(__dirname+'/'+x,'utf8')).join('\n;\n')+`
 for(let i=0;i<7;i++){
  loadWorld(sample(i),i)
  for(let j=0;j<20;j++)tick()
@@ -89,6 +89,26 @@ $('search9').value='tolva';search9()
 assert.equal($('palette').children.filter(a=>!a.hidden).length,1)
 $('search9').value='';search9()
 console.log('PASS: six panels, both new samples and palette search')
+$('modal').close();loadWorld(new World(),6);scene()
+$('search9').value='minecraft:diamond_block';search9()
+assert.ok(has('diamond_block'))
+$('palette').children.find(e=>e.dataset.type==='diamond_block').click()
+assert.equal(tool,'diamond_block')
+click([0,-.5,0]);assert.equal(world.get([0,0,0]).t,'diamond_block')
+catalog10(latest,'minecraft:pale_oak_log')
+const cards=$('content').children[4]
+assert.equal(cards.children.length,1)
+cards.children[0].click();assert.equal(tool,'pale_oak_log')
+const oldSelect=$('content').children[0].children[1]
+oldSelect.value='1.20.1';oldSelect.oninput()
+assert.equal(cards.children[0].title,undefined)
+loadWorld(new World('1.7.10'),6);$('search9').value='slime_block';search9()
+assert.equal(has('slime_block'),false)
+$('export').click();$('modal').close()
+loadWorld(new World('1.8'),6);search9();assert.ok(has('slime_block'))
+loadWorld(new World('rd-132211'),6);choose('observer');assert.equal(tool,'use')
+for(const id of registry.ids)icon(id)
+console.log('PASS: catalog, search, place, history filters, technical icons, legacy export and hotkeys')
 console.log('PASS: camera, placement on top and side faces, power through support, rollback, volume copy')
 `,env)
 

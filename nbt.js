@@ -63,7 +63,7 @@ function entityData(w,b){
  b.slots.forEach((s,i)=>{
   if(!s)return
   const n=units(s)
-  Items.push({Slot:Uint8Array.of(i),id:'minecraft:'+items[itemId(s)],...(w.version==='1.20.1'?{Count:Uint8Array.of(n)}:{count:n})})
+  Items.push({Slot:Uint8Array.of(i),id:'minecraft:'+items[itemId(s)],...(releases.get(w.version)<3837?{Count:Uint8Array.of(n)}:{count:n})})
  })
  return {id:'minecraft:'+b.t,Items,...(b.t==='hopper'?{TransferCooldown:Math.max(0,b.ready-w.tick)}:{})}
 }
@@ -78,6 +78,7 @@ function packStates(index,paletteSize){
  return a
 }
 function schematic(w,lite=true,floor=true){
+ if(!releases.get(w.version))throw Error('DataVersion')
  const set=[...w.cells.values()]
  if(!set.length)throw Error('Empty')
  const min=[0,1,2].map(i=>Math.min(...set.map(b=>b.p[i])))
@@ -142,7 +143,7 @@ function parseNBT(bytes){
 function fromSchematic(data){
  const dv=data.MinecraftDataVersion??data.DataVersion
  const version=[...releases].find(([,id])=>id===dv)?.[0]
- if(!version)throw Error('DataVersion '+dv)
+ if(!version||!dv)throw Error('DataVersion '+dv)
  const rows=[],w=new World(version),missing=new Set()
  let shape
  function checkSize(){
@@ -170,13 +171,14 @@ function fromSchematic(data){
  for(const [pos,state,tile] of rows){
   if(!Array.isArray(pos)||pos.length!==3||pos.some((v,i)=>!Number.isInteger(v)||v<0||v>=shape[i]))throw Error('position')
   let t=state.Name.replace(/^minecraft:/,''),a=state.Properties||{}
-  if(['air','void_air','cave_air','structure_void'].includes(t))continue
+  if(['air','void_air','cave_air'].includes(t))continue
   let p=pos.map((n,i)=>n-(i===1?0:Math.floor(shape[i]/2)))
   if(t==='piston_head'){heads.add(key(p));continue}
   let d=names.indexOf(a.facing);if(d<0)d=0
   let f=4,n=1,on=false
   if(t==='redstone_wall_torch'){t='redstone_torch';f=d;d=0}
   if(!kinds.includes(t)||!available(version,t)){missing.add(t);continue}
+  if(modelOnly(t)&&(tile||Object.keys(a).length))throw Error(t+' · unsupported state / NBT')
   if(switcher(t)){f=a.face==='wall'?d:a.face==='ceiling'?5:4;on=a.powered==='true'}
   if(diode(t)||t==='observer')d=opp(d)
   if(t==='repeater')n=Number(a.delay||1)

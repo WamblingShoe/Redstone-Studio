@@ -6,6 +6,16 @@ A browser-based redstone prototyping tool with **Minecraft Java Edition 26.4.1**
 
 **Experimental simulation.** This is an independent approximation, not the Java Edition engine. Use a test world to verify timing-sensitive circuits. No affiliation with Mojang or Microsoft. All materials are original procedural drawings.
 
+## Studio 10 · Java block explorer
+
+[Empty world in 1.7.10](https://wamblingshoe.github.io/Redstone-Studio/?build=6&java=1.7.10) · [1.20.1](https://wamblingshoe.github.io/Redstone-Studio/?build=6&java=1.20.1) · [26.4.1](https://wamblingshoe.github.io/Redstone-Studio/?build=6&java=26.4.1)
+
+Open **Catalog** above the quick palette to browse all IDs, including technical states. Filter by channel and version, compare added or missing IDs with the current world, switch in place or start an empty world with undo. Type an exact ID like `minecraft:pale_oak_log` or keywords such as `diamante` in the sidebar. The quick palette prioritizes the 26 original types. Extra blocks are schematic models with original procedural materials, approximate geometry, default state and limited solid support. These have no dedicated behavior. Air, piston heads and moving pistons are technical states. Place redstone wall torches using the torch on a side face.
+
+The offline index follows the [Java launcher manifest](https://piston-meta.mojang.com/mc/game/version_manifest_v2.json) through 26.4.1. It covers the 936 entries in this manifest snapshot (105 release, 770 snapshot including prereleases, 26 old beta, 35 old alpha). It excludes builds absent from the launcher. 482 profiles use direct block ID lists, including every stable release from 1.13. Stable palettes exclude known feature-flag additions in 1.19.3–4, 1.20.3–6 and 1.21.2–3. Test registries can include experiments. The 454 profiles marked ≈ are estimates. Old metadata variants use normalized names, nearby builds share palettes where data is missing, and special editions, early builds, name changes and individual snapshot boundaries can be incomplete.
+
+The compact registry stores only names, version facts and palette differences. Sources include [mcmeta registries](https://github.com/misode/mcmeta), [minecraft-data numeric mappings and 1.13 names](https://github.com/PrismarineJS/minecraft-data) and [supplemental blockstate filenames](https://github.com/InventivetalentDev/minecraft-assets). No game textures or game code are included.
+
 ## Studio 9 · circuit lab
 
 [Open the AND gate](https://wamblingshoe.github.io/Redstone-Studio/?build=11&java=26.4.1). Open **Tests**, leave the lamp selected, enter **0001** and run. The two lever inputs are enumerated in binary order. A nonzero output counts as high. Each row forks the current simulation and samples after the chosen number of game ticks. Increase the interval for slow circuits. A passing table describes these samples only.
@@ -22,14 +32,7 @@ Try [stack sizes](https://wamblingshoe.github.io/Redstone-Studio/?build=12) to c
 
 ## Java profiles
 
-Select a release in the header. Each project keeps its profile in JSON and share links. Older unversioned designs open as 1.20.1. Incompatible changes are refused without removing blocks. All builds share an approximate simulation core. Version profiles cover these tested differences, not every patch or engine change.
-
-| Java | DataVersion | Available in the editor |
-| --- | ---: | --- |
-| 1.20.1 | 3465 | Original palette plus hopper. Legacy byte Count for stored items |
-| 1.21.11 | 4671 | Adds copper bulb memory and modern integer count |
-| 26.2 | 4903 | Adds sulfur and cinnabar |
-| 26.4.1 | 5141 | Adds snow bricks |
+Select a release in the header. Each project keeps its profile in JSON and share links. Older unversioned designs open as 1.20.1. Incompatible changes are refused without removing blocks. All builds share an approximate simulation core. JSON and PNG are available for historical profiles. Structure and Litematic transfers require a known DataVersion. Model-only imports with custom properties or block entity data are rejected to prevent silent loss.
 
 Try [hopper transport](https://wamblingshoe.github.io/Redstone-Studio/?build=8&java=26.4.1) or [copper memory](https://wamblingshoe.github.io/Redstone-Studio/?build=9&java=26.4.1). Unlock the hopper to move stone from the top barrel to the side barrel. Select a container to edit the exact count. Hoppers push then pull one item with an eight-game-tick cooldown. R cycles through four sides and down. A rising input toggles the bulb. A comparator reads 15 while lit.
 
@@ -55,7 +58,7 @@ Choose Use, click a hopper or barrel, then Edit slots. Select a slot, item and q
 - **.litematic** — gzip NBT, version 6, subversion 1, data version matching the selected profile. Put the file in the instance's schematics directory. Load as a schematic, check orientation and rebuild in creative first.
 - **.nbt** — gzip Java structure. Load in a creative test world with a structure block. Unspecified positions are omitted. Include the optional foundation when the circuit needs ground support.
 - **.json** — native design. Use this to retain the editor's exact positions and settings.
-- Import accepts a single region, positive or negative extents, within 32 × 24 × 32, supported block states only. The reader bounds input size and rejects unsupported block types. Imported coordinates are centered in X/Z and start at Y 0. No entity, arbitrary block entity or scheduled tick preservation. Only the four listed DataVersion values are supported. Barrels and hoppers keep exact slot positions for 28 plain item types with stack sizes 1, 16 or 64. The importer rejects unsupported item IDs and custom components. Schematic placement alone may not restore contents.
+- Import accepts a single region, positive or negative extents, within 32 × 24 × 32, supported block states only. The reader bounds input size and rejects unsupported block types. Imported coordinates are centered in X/Z and start at Y 0. No entity, arbitrary block entity or scheduled tick preservation. The reader checks DataVersion against the registry. Barrels and hoppers keep exact slot positions for 28 plain item types with stack sizes 1, 16 or 64. The importer rejects unsupported item IDs and custom components. Schematic placement alone may not restore contents.
 - A design at the 24-block height limit may become 25 blocks tall with a foundation. Disable the foundation for reimport. Retract pistons before exporting if you want to rebuild from rest.
 
 ## Current fidelity
@@ -71,7 +74,7 @@ The simulator recomputes power across a discrete grid. Pistons sample power sepa
 
 ## Verification
 
-Run `node check.cjs` and `node ui-test.cjs` with Node 22+ for engine, file and input regression checks. Codec tests cover 28 compressed round trips, including sparse mixed inventories in four profiles. These are internal checks, not in-game certification. For reproducible parity reports include a native JSON, Java version, orientation, game tick and expected versus observed output.
+Run `node check.cjs`, `node catalog-test.cjs` and `node ui-test.cjs` with Node 22+ for engine, file and input regression checks. Codec tests cover 120 compressed round trips, including sparse mixed inventories in four profiles. These are internal checks, not in-game certification. For reproducible parity reports include a native JSON, Java version, orientation, game tick and expected versus observed output.
 
 Try the [interactive quasi-connectivity lab](https://wamblingshoe.github.io/Redstone-Studio/?build=5). Toggle the lever, add the side stone, turn off the lever and remove the stone. The two traces show lever power and piston extension. Pause and step to inspect pending events.
 

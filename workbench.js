@@ -7,7 +7,7 @@ const SLOT='rs.java.1',PROJECTS='rs.java.projects',colors=['#85dfca','#ffc27b','
 const tr=(a,b)=>es?a:b
 const spanish=['Piedra','Cristal','Lana blanca','Lana roja','Lana cian','Obsidiana','Polvo','Antorcha','Palanca','Botón','Redstone','Repetidor','Comparador','Observador','Lámpara','Pistón','Pegajoso','Slime','Miel','Diana','Barril','Tolva','Bombilla','Azufre','Cinabrio','Ladrillo nieve']
 const english=['Stone','Glass','White wool','Red wool','Cyan wool','Obsidian','Dust','Torch','Lever','Button','Redstone','Repeater','Comparator','Observer','Lamp','Piston','Sticky piston','Slime','Honey','Target','Barrel','Hopper','Copper bulb','Sulfur','Cinnabar','Snow bricks']
-const label=t=>t==='use'?tr('Usar','Use'):t==='erase'?tr('Quitar','Remove'):t==='piston_head'?tr('Cabeza','Head'):(es?spanish:english)[kinds.indexOf(t)]
+const label=t=>t==='use'?tr('Usar','Use'):t==='erase'?tr('Quitar','Remove'):t==='piston_head'?tr('Cabeza','Head'):(es?spanish:english)[coreKinds.indexOf(t)]||String(t).replaceAll("_"," ").replace(/^./,c=>c.toUpperCase())
 const dirs=()=>es?['Este','Sur','Oeste','Norte','Arriba','Abajo']:['East','South','West','North','Up','Down']
 const orientable=t=>diode(t)||piston(t)||t==='observer'||container(t)
 const flat=t=>diode(t)||switcher(t)
@@ -55,38 +55,28 @@ $('version').onchange=e=>{
   $('version').value=world.version
   return notice(tr('Incompatibles con Java ','Unsupported in Java ')+v+' · '+incompatible.join(', '))
  }
- before();world.version=v;storeLocal('rs.version',v)
+ before();world.version=v;if(!canSample(active,v))active=7;storeLocal('rs.version',v)
  choose('use');frames=[];index=0;record();save();language()
- notice('Java '+v+' · '+kinds.filter(t=>available(v,t)).length+tr(' bloques',' blocks')+' · DataVersion '+releases.get(v))
+ notice('Java '+v+' · '+profile10(v))
 }
 function language(){
- $('version').replaceChildren(...Array.from(releases.keys(),v=>new Option('Java '+v,v)))
+ $('version').replaceChildren(...Array.from([...releases.keys()].sort((a,b)=>profiles.get(a).channel-profiles.get(b).channel),v=>new Option((profiles.get(v).approx?'≈ ':'')+'Java '+v,v)))
  $('version').value=world.version
- $('version').title=tr('Versión de Java · cambia el inventario y los formatos de archivo','Java version · changes palette and file formats')
+ $('version').title=profile10(world.version)+' · '+tr('Versión de Java · cambia el inventario y los formatos de archivo','Java version · changes palette and file formats')
  document.documentElement.lang=es?'es':'en'
  const options=es?['Escalera de pulsos','Torre de antorchas','Elevador doble','Bloqueo de repetidor','Resta con barriles','Cuasiconectividad','Mundo vacío','Personalizado']:['Pulse staircase','Torch tower','Twin lift','Repeater lock','Barrel subtraction','Quasi-connectivity','Empty world','Custom']
  options.push(tr('Tolva con bloqueo','Locked hopper'),tr('Memoria de cobre','Copper memory'),tr('Clasificador de hierro','Iron sorter'),tr('Puerta AND','AND gate'),tr('Pilas de 64, 16 y 1','Stack sizes 64, 16, 1'))
  const choices=options.map((n,i)=>new Option(n,String(i)))
  choices[7].disabled=true
- if(!available(world.version,'copper_bulb'))choices.splice(9,1)
- choices.push(choices.splice(7,1)[0])
- $('demo').replaceChildren(...choices)
+ $('demo').replaceChildren(...choices.filter((_,i)=>i!==7&&canSample(i,world.version)),choices[7])
  for(const [id,a,b] of [['files','Proyectos','Projects'],['share','Compartir','Share'],['export','Exportar ↗','Export ↗'],['lang','EN','ES'],['palTitle','Inventario','Inventory'],['ins','Inspector','Inspector'],['select','Selección','Select'],['paste','Pegar','Paste'],['copy','Copiar','Copy'],['cut','Cortar','Cut'],['mirror','Reflejar','Mirror'],['place','Pegar aquí','Place here'],['plan','Planta','Top'],['sig','Últimos 64 ticks','Last 64 ticks'],['pin','Fijar','Pin'],['slice','Corte visual','Cutaway'],['list','Materiales','Materials'],['use','Activar','Use'],['rotate','Girar','Rotate']])$(id).textContent=tr(a,b)
  for(const [id,a,b] of [['auto','Órbita','Orbit'],['home','Centrar','Fit'],['undo','Deshacer','Undo'],['redo','Rehacer','Redo'],['orient','Dirección de salida · R','Output direction · R'],['numbers','Mostrar señales','Power levels'],['back','Tick anterior','Previous tick'],['next','Tick siguiente','Next tick']])$(id).title=tr(a,b)
- $('palette').replaceChildren()
- for(const t of ['use','erase',...kinds.slice(6),...kinds.slice(0,6)]){
-  if(!available(world.version,t))continue
-  const btn=makeButton('',()=>choose(t)),s=document.createElement('span')
-  s.textContent=label(t);btn.dataset.type=t;btn.title=kinds.includes(t)?'minecraft:'+t:label(t)
-  if(kinds.includes(t))btn.append(icon(t))
-  else{let m=document.createElement('strong');m.textContent=t==='use'?'↖':'×';btn.append(m)}
-  btn.append(s);$('palette').append(btn)
- }
- if(typeof search9==='function')search9()
+ palette10()
  $('notes').textContent=tr('Modelo experimental. El suelo es de piedra. El corte solo oculta bloques. Consulta ? para ver límites y controles.','Experimental model. Stone floor. Cutaway only hides blocks. Open ? for controls and limits.')
  refresh()
 }
 function choose(t){
+ if(!available(world.version,t))return notice(tr('No disponible en ','Unavailable in ')+world.version)
  mode='';tool=t;spin=false;aim=null;boxA=boxB=anchor=null
  if(t==='hopper')direction=5
  if(flat(t))direction%=4
@@ -276,6 +266,7 @@ function diagnostics(){
  $('coords').textContent=selected?'X '+selected[0]+'  Y '+selected[1]+'  Z '+selected[2]:'32 × 24 × 32'
  $('bars').innerHTML=Array.from({length:15},(_,i)=>'<i class="'+(i<p?'lit':'')+'"></i>').join('')
  const info=[]
+ if(modelOnly(t||tool))info.push(tr('Maqueta sin mecánica propia','Model without dedicated mechanics'),'minecraft:'+(t||tool))
  if(b){
   if(orientable(t))info.push(tr('Salida ','Output ')+dirs()[b.d])
   if(t==='observer')info.push(tr('Observa ','Watches ')+dirs()[opp(b.d)])
@@ -525,7 +516,13 @@ $('list').onclick=()=>{
 $('export').onclick=()=>{
  playing=false;refresh()
  dialog(tr('Llevar a Java','Export to Java'),'<p>'+tr('Se exporta el montaje completo en su posición actual. No se guardan los ticks pendientes. Prueba primero en un mundo creativo de Java '+world.version+'.','Exports the whole current build without pending ticks. Test first in a Java '+world.version+' creative world.')+'</p><label><input type="checkbox" id="floor" checked> '+tr('Incluir base de piedra','Include stone foundation')+'</label><p>'+tr('Litematica: coloca el archivo en la carpeta schematics de tu instancia. Para bloques de estructuras usa .nbt. Se conservan las ranuras de los 28 objetos admitidos.','For Litematica, put the file in the instance schematics folder. Use .nbt for structure blocks. Slot positions are preserved for 28 supported items.')+'</p>')
- for(const lite of [true,false]){
+ if([...world.cells.values()].some(b=>modelOnly(b.t))){
+  const warning=document.createElement('p')
+  warning.textContent=tr('Las maquetas se exportan con el estado predeterminado del bloque. Revisa orientación, bloques dobles y contenido en Java.','Models export with default block states. Check facing, multi-block parts and contents in Java.')
+  $('content').append(warning)
+ }
+ if(!releases.get(world.version))$('content').replaceChildren(ui('p',tr('Este perfil histórico permite JSON y PNG.','This historical profile supports JSON and PNG.')))
+ else for(const lite of [true,false]){
   const ext=lite?'litematic':'nbt'
   $('content').append(makeButton('↓ .'+ext,async()=>{
    try{download(await gzipNBT(world,lite,$('floor').checked),'redstone-studio.'+ext)}
@@ -605,7 +602,7 @@ function init(){
  }catch{msg=tr('Diseño no compatible','Unsupported design')}
  const requested=new URLSearchParams(location.search).get('java')
  const version=releases.has(requested)?requested:preferred()
- if(id===9&&!available(version,'copper_bulb')){id=6;msg=tr('La bombilla requiere un perfil moderno','Copper bulb needs a newer profile')}
+ if(!w&&!canSample(id,version)){id=6;msg=tr('Ejemplo incompatible · mundo vacío','Incompatible example · empty world')}
  resize();loadWorld(w||sample(id,version),id);language();scene()
  if(msg)notice(msg)
 }

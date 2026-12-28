@@ -35,7 +35,20 @@ function texture(id){
  function rect(x,y,w,h,col){g.fillStyle=col;g.fillRect(x,y,w,h)}
  function rim(r,c){rect(r,r,16-r*2,16-r*2,c)}
  const palette={sulfur:'#d9b444',cinnabar:'#ae4743',snow_bricks:'#deefff',hopper:'#414959',copper_bulb:'#cb7046',bulbOn:'#fb9652',stone:'#999faa',obsidian:'#392f52',white_wool:'#edeadd',red_wool:'#c44243',cyan_wool:'#238c9b',redstone_block:'#c7202f',glass:'#95d8fa35',slime_block:'#78d871',honey_block:'#f5ad3c',barrel:'#986139',target:'#f4daba',lamp:'#472f27',lit:'#783e21',case:'#626c7c',front:'#b57b49',green:'#73ac50',sensor:'#798392',back:'#4c5462',wood:'#b5773c',board:'#ddd5ca',metal:'#48505c',tip:'#ffb380',dark:'#76212e',pin:'#ff482f',pad:'#edbc67'}
- rim(0,palette[id]||id)
+ if(modelOnly(id)){
+  for(const c of id)seed=Math.imul(seed^c.charCodeAt(0),16777619)>>>0
+  const tones={light_blue:'71bfe8',light_gray:'b8b8b4',dark_oak:'533720',white:'eceae5',black:'282733',red:'be3930',blue:'394aa0',purple:'8046b8',green:'556e29',orange:'e47f29',pink:'e998b7',lime:'85c63c',yellow:'f4c73e',magenta:'bd52b2',brown:'825239',cyan:'227c89',gray:'626875',oak:'bd965e',spruce:'795333',birch:'e1d39c',jungle:'b87854',cherry:'efb8b8',mangrove:'853a39',bamboo:'d6b458',acacia:'bb5f39',warped:'368e80',crimson:'802f54',diamond:'4cddcd',emerald:'32c968',copper:'ce794f',gold:'f3cd4a',iron:'d5ceca',lapis:'37589d',coal:'252632',netherite:'534951',quartz:'eae1d8',deepslate:'454958',sand:'e5d7a1',sandstone:'e4ceb0',stone:'939799',cobblestone:'85868a',dirt:'865837',grass:'78a844',bricks:'ab5a46',water:'4786ce',lava:'ed631c',leaves:'569844',ice:'91caee',snow:'eaf6ff',sculk:'13494b',obsidian:'432752',nether:'633233',tuff:'72837d',sulfur:'e4bf49',cinnabar:'ad483e'}
+  const k=Object.keys(tones).find(k=>('_'+id+'_').includes('_'+k+'_'))
+  const color=/oxidized/.test(id)?'#49a48d':/weathered/.test(id)?'#77a08a':/leaves/.test(id)?'#639345':k?'#'+tones[k]:'hsl('+seed%360+' 23% 46%)'
+  const ore=id.endsWith('_ore')
+  rim(0,ore?id.startsWith('deepslate')?'#434650':'#84858c':color)
+  if(/glass|^water$/.test(id)){g.clearRect(1,1,14,14);g.globalAlpha=.38;rim(1,color);g.globalAlpha=1}
+  for(let i=0;i<48;i++)rect(~~(rnd()*16),~~(rnd()*16),1+~~(rnd()*3),1,rnd()<.55?'#0000001f':'#ffffff21')
+  if(ore)for(let i=0;i<10;i++)rect(~~(rnd()*15),~~(rnd()*15),2,2,color)
+  if(/brick|planks|tiles/.test(id))for(let y=3;y<16;y+=4){rect(0,y,16,1,'#15141c57');for(let x=y%8;x<16;x+=8)rect(x,y-3,1,3,'#15141c57')}
+  if(/_log$|_wood$/.test(id))for(let x=0;x<16;x+=3)rect(x,0,1,16,'#2d16094d')
+  if(/_block$/.test(id)){rect(0,0,16,1,'#ffffff45');rect(0,0,1,16,'#ffffff30');rect(0,15,16,1,'#00000035')}
+ }else rim(0,palette[id]||id)
  if(id==='hopper'){rim(1,'#858da2');rim(3,'#363e50');rim(5,'#182233')}
  if(id==='snow_bricks'){
   for(let y=3;y<16;y+=4){rect(0,y,16,1,'#aac8df');for(let x=y%8;x<16;x+=8)rect(x,y-3,1,3,'#bbd5e8')}
@@ -185,7 +198,13 @@ function drawBlock(b,p=b.p){
   if(b.lit)glow(p,'#ffad385e',1.45)
   box(p,[1,1,1],b.lit?'lit':'lamp')
   if(b.lit)glow(p,'#ffbc4c55',1.15)
- }else box(p,[1,1,1],t)
+ }else if(t.endsWith('_stairs')){
+  box(vec(p,5,.25),[1,.5,1],t);box(vec(vec(p,4,.25),3,.25),[1,.5,.5],t)
+ }else if(t.endsWith('_slab'))box(vec(p,5,.25),[1,.5,1],t)
+ else if(/_carpet$|_pressure_plate$|rail$/.test(t))box(vec(p,5,.46),[1,.08,1],t)
+ else if(/_pane$|_door$|^iron_bars$/.test(t))box(p,[1,1,.14],t)
+ else if(t.endsWith('_fence'))box(p,[.36,1,.36],t)
+ else box(p,[1,1,1],t)
 }
 function scene(phase=0){
  fraction=phase;motionActive=false

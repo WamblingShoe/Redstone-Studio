@@ -146,7 +146,7 @@ console.log('PASS: iron sorter, exact slot order, threshold and per-tick conserv
 }
 const fs=require('node:fs'),vm=require('node:vm')
 const env={TextEncoder,TextDecoder,console,assert,Blob,Response,CompressionStream,DecompressionStream}
-vm.runInNewContext(fs.readFileSync(__dirname+'/sim.js','utf8')+'\n'+fs.readFileSync(__dirname+'/nbt.js','utf8')+`
+vm.runInNewContext(fs.readFileSync(__dirname+'/registry.js','utf8')+'\n'+fs.readFileSync(__dirname+'/sim.js','utf8')+'\n'+fs.readFileSync(__dirname+'/nbt.js','utf8')+`
 ;(async()=>{
  for(let i=0;i<6;i++)for(let lite of [true,false]){
   const original=sample(i)
@@ -157,11 +157,11 @@ vm.runInNewContext(fs.readFileSync(__dirname+'/sim.js','utf8')+'\n'+fs.readFileS
   let catalog=w=>Array.from(w.cells.values()).map(b=>[b.t,switcher(b.t)&&b.f<4?b.f:b.d,b.f,b.n,b.on,b.extended].join('|')).sort().join(',')
   assert.equal(catalog(restored),catalog(original))
  }
- for(const [version,dv] of releases)for(const lite of [true,false]){
+ for(const [version,dv] of [...releases].filter(([v,d])=>d&&canSample(8,v)&&profiles.get(v).channel===0))for(const lite of [true,false]){
   const w=sample(8,version);w.use(w.get([-3,0,0]));w.step()
-  const modern=version!=='1.20.1'
+  const modern=available(version,'copper_bulb')
   if(modern){w.put([2,0,2],'copper_bulb').on=true}
-  if(dv>=4903)w.put([3,0,2],'sulfur')
+  if(available(version,'sulfur'))w.put([3,0,2],'sulfur')
   if(dv===5141)w.put([4,0,2],'snow_bricks')
   const obj=schematic(w,lite,false)
   assert.equal(obj.DataVersion??obj.MinecraftDataVersion,dv)
@@ -173,7 +173,7 @@ vm.runInNewContext(fs.readFileSync(__dirname+'/sim.js','utf8')+'\n'+fs.readFileS
   assert.equal([...restored.cells.values()].find(b=>b.t==='hopper').ready,8)
   if(modern)assert.ok([...restored.cells.values()].find(b=>b.t==='copper_bulb').on)
  }
- for(const v of releases.keys())for(const lite of [true,false]){
+ for(const v of ["26.4.1","26.2","1.21.11","1.20.1"])for(const lite of [true,false]){
   const original=sample(10,v)
   const src=original.get([0,4,0])
   inventory(src,[...items.slice(0,24).map((_,i)=>stack(i,Math.min(limitOf(i),i+1))),0,0,stack(1,64)])
@@ -183,7 +183,7 @@ vm.runInNewContext(fs.readFileSync(__dirname+'/sim.js','utf8')+'\n'+fs.readFileS
   assert.equal(slots(restored),slots(original))
  }
  console.log('PASS: 8 mixed inventory round trips with empty slots and mixed stack limits')
- console.log('PASS: 8 version-specific compressed inventory and block round trips')
+ console.log('PASS: 100 version-specific compressed inventory and block round trips')
  console.log('PASS: 12 gzip NBT and Litematic round trips incl. orientations, palette bit boundaries and barrel levels')
 })()
 `,env).catch(e=>{console.error(e);process.exitCode=1})

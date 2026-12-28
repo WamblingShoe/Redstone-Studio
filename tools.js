@@ -54,6 +54,7 @@ function experiment(){
  const kind=select9([['logic',tr('Tabla de verdad','Truth table')],['pulse',tr('Respuesta a un pulso','Pulse response')]],levers.length&&levers.length<=5?'logic':'pulse')
  const candidate=cells.filter(b=>!switcher(b.t)&&b.t!=='piston_head')
  const first=candidate.find(b=>b.t==='redstone_lamp')||candidate.find(b=>b===cur())||candidate[0]
+ if(!canSample(11,world.version)&&!first){root.append(ui('p',tr('Añade una salida al circuito.','Add an output.')));return}
  if(!first){root.append(ui('p',tr('Añade una salida al circuito o prueba la puerta AND.','Add an output or try the AND gate.')),makeButton(tr('Abrir puerta AND','Open AND gate'),()=>{$('modal').close();loadWorld(sample(11,world.version),11,true)}));return}
  const options=candidate.map(b=>[key(b.p),nameAt(b)])
  const output=select9([['pins',tr('Sondas fijadas','Pinned probes')],...options],key(first.p))
@@ -70,6 +71,7 @@ function experiment(){
   width.disabled=button||source.value==='none';start.disabled=source.value==='none'
  }
  kind.onchange=source.onchange=output.onchange=change
+ demo.disabled=!canSample(11,world.version)
  root.append(line9(field9(tr('Ensayo','Test'),kind),field9(tr('Salida','Output'),output)),desc,params,line9(run,demo),result);change()
  function launch(){
   const logic=kind.value==='logic',outs=output.value==='pins'?pins.map(p=>p.slice()):[world.cells.get(+output.value).p],input=world.cells.get(+source.value)?.p
@@ -79,7 +81,7 @@ function experiment(){
   if(goal&&(outs.length!==1||!/^[01]+$/.test(goal)||goal.length!==2**levers.length)){result.textContent=tr('Selecciona una salida y escribe un bit por combinación.','Select a single output and enter one bit per combination.');return}
   run.disabled=true;result.textContent=tr('Calculando en una copia…','Running in a copy…')
   const args=logic?[levers.map(b=>b.p),outs,+delay.value]:[input,outs,+start.value,+width.value,+span.value]
-  const worker=runningLab=new Worker('runner.js?v=9')
+  const worker=runningLab=new Worker('runner.js?v=10')
   worker.onerror=()=>{stopLab();run.disabled=false;result.textContent=tr('No se pudo ejecutar el ensayo.','Test could not run.')}
   worker.onmessage=e=>{
    stopLab();run.disabled=false
@@ -209,16 +211,7 @@ function volume9(){
  update()
 }
 
-function search9(){
- const query=$('search9').value.trim().toLowerCase()
- let shown=0
- for(const el of $('palette').children){
-  const t=el.dataset.type
-  el.hidden=![label(t),t,english[kinds.indexOf(t)]||'',spanish[kinds.indexOf(t)]||''].join(' ').toLowerCase().includes(query)
-  if(!el.hidden)shown++
- }
- $('empty9').hidden=!!shown
-}
+function search9(){palette10()}
 function localize9(){
  labTabs().forEach((t,i)=>$('nav'+i).textContent=t)
  $('search9').placeholder=tr('Buscar pieza   /','Find a part   /')
