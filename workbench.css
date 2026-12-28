@@ -54,3 +54,8 @@ dialog .line{display:flex;align-items:center;justify-content:space-between;gap:6
 #lesson{background:#152c32;border:1px solid #29605e;border-radius:9px;padding:10px;font-size:12px;line-height:1.45;color:#bef5ed;margin:8px 0}
 #qcAction{margin-top:7px;width:100%;background:#79edcc;color:#10242a;padding:7px}
 @media(max-width:780px){#lesson{order:-2;padding:3px}#qcText{display:none}#qcAction{margin:0}}
+
+#version{color:var(--teal);background:#152c32;border-color:#295355;font:600 12px system-ui;min-width:114px}
+@media(min-width:781px) and (max-width:990px){header{padding:7px;gap:4px}.brand{font-size:15px}.brand svg{width:24px}#demo{width:138px}header button,header select{font-size:12px;padding:7px}}
+@media(max-width:600px){#version{order:4;min-width:105px}#demo{min-width:105px;flex:1 1 105px}#share{order:0}}
+#exact{width:80px;margin-right:6px;cursor:text}#qcText{white-space:pre-line;font-variant-numeric:tabular-nums}

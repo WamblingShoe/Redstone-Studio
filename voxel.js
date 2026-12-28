@@ -34,9 +34,18 @@ function texture(id){
  const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  function rect(x,y,w,h,col){g.fillStyle=col;g.fillRect(x,y,w,h)}
  function rim(r,c){rect(r,r,16-r*2,16-r*2,c)}
- const palette={stone:'#999faa',obsidian:'#392f52',white_wool:'#edeadd',red_wool:'#c44243',cyan_wool:'#238c9b',redstone_block:'#c7202f',glass:'#95d8fa35',slime_block:'#78d871',honey_block:'#f5ad3c',barrel:'#986139',target:'#f4daba',lamp:'#472f27',lit:'#783e21',case:'#626c7c',front:'#b57b49',green:'#73ac50',sensor:'#798392',back:'#4c5462',wood:'#b5773c',board:'#ddd5ca',metal:'#48505c',tip:'#ffb380',dark:'#76212e',pin:'#ff482f',pad:'#edbc67'}
+ const palette={sulfur:'#d9b444',cinnabar:'#ae4743',snow_bricks:'#deefff',hopper:'#414959',copper_bulb:'#cb7046',bulbOn:'#fb9652',stone:'#999faa',obsidian:'#392f52',white_wool:'#edeadd',red_wool:'#c44243',cyan_wool:'#238c9b',redstone_block:'#c7202f',glass:'#95d8fa35',slime_block:'#78d871',honey_block:'#f5ad3c',barrel:'#986139',target:'#f4daba',lamp:'#472f27',lit:'#783e21',case:'#626c7c',front:'#b57b49',green:'#73ac50',sensor:'#798392',back:'#4c5462',wood:'#b5773c',board:'#ddd5ca',metal:'#48505c',tip:'#ffb380',dark:'#76212e',pin:'#ff482f',pad:'#edbc67'}
  rim(0,palette[id]||id)
- if(['stone','obsidian','case','wood','barrel','front','green','slime_block','honey_block','white_wool','red_wool','cyan_wool','redstone_block','board'].includes(id)){
+ if(id==='hopper'){rim(1,'#858da2');rim(3,'#363e50');rim(5,'#182233')}
+ if(id==='snow_bricks'){
+  for(let y=3;y<16;y+=4){rect(0,y,16,1,'#aac8df');for(let x=y%8;x<16;x+=8)rect(x,y-3,1,3,'#bbd5e8')}
+ }
+ if(id==='copper_bulb'||id==='bulbOn'){
+  rim(1,'#7f4030');rim(2,'#d98856');rim(3,'#523634')
+  for(let x of [3,9])for(let y of [3,9])rect(x,y,4,4,id==='bulbOn'?'#ffed97':'#815745')
+  rim(6,'#ad5434');rim(7,id==='bulbOn'?'#fffccd':'#4a2d28')
+ }
+ if(['sulfur','cinnabar','stone','obsidian','case','wood','barrel','front','green','slime_block','honey_block','white_wool','red_wool','cyan_wool','redstone_block','board'].includes(id)){
   for(let i=0;i<165;i++)rect(rnd()*16|0,rnd()*16|0,id.includes('wool')?1:1+(rnd()*4|0),1,rnd()>.5?'#ffffff14':'#06081313')
  }
  if(id==='lit'||id==='lamp'){
@@ -148,6 +157,15 @@ function drawBlock(b,p=b.p){
    let q=top(1.005)
    path([pos(vec(q,d,.33)),pos(vec(vec(q,opp(d),.18),(d+1)%4,.19)),pos(vec(vec(q,opp(d),.18),(d+3)%4,.19))],'#e1e4ee')
   }
+ }else if(t==='hopper'){
+  box(vec(p,5,.075),[.63,.32,.63],'case')
+  box(vec(vec(p,5,.36),d,d===5?0:.25),d===5?[.28,.28,.28]:axis(d,.28,.28,.5),'metal')
+  box(vec(p,4,.28),[1,.44,1],k=>k===4?'hopper':'case')
+  box(vec(p,4,.11),[1.01,.07,1.01],'metal')
+ }else if(t==='copper_bulb'){
+  if(b.on)glow(p,'#ffb25588',1.65)
+  box(p,[1,1,1],b.on?'bulbOn':'copper_bulb')
+  if(b.high)box(vec(p,4,.505),[.18,.018,.18],'pin')
  }else if(t==='redstone_lamp'){
   if(b.lit)glow(p,'#ffad385e',1.45)
   box(p,[1,1,1],b.lit?'lit':'lamp')

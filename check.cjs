@@ -58,6 +58,29 @@ let dust=w.put([1,0,0],'redstone_wire');w.use(lever);assert.equal(dust.power,15)
 w.remove([0,0,0]);w.prune();assert.equal(w.get([0,1,0]),undefined)
 console.log('PASS: sample round trips, clock, lamps, torch tower, slime/honey, observers, vertical pistons, locking, subtraction, QC input, 12-block limit, attenuation, support')
 
+const legacy=World.decode(JSON.stringify({format:'rs-java-1',blocks:[[0,0,0,20,0,4,12,0,0]]}))
+assert.equal(legacy.version,'1.20.1')
+assert.equal(legacy.signal(legacy.get([0,0,0])),12)
+assert.ok(!legacy.put([1,0,0],'copper_bulb'))
+assert.throws(()=>World.decode('{"format":"rs-java-1","version":"fake","blocks":[]}'))
+w=sample(9);const bulb=w.get([-1,0,0]),button=w.get([-2,0,0])
+w.use(button);advance(w,3);assert.ok(bulb.on&&bulb.high)
+assert.equal(w.get([0,0,0]).power,15)
+const held=World.decode(w.encode());advance(held,4);assert.ok(held.get([-1,0,0]).on)
+advance(w,20);assert.ok(bulb.on&&!bulb.high);w.use(button);advance(w,4)
+assert.ok(!bulb.on);assert.equal(w.get([0,0,0]).power,0)
+w=sample(8);const h=w.get([-2,0,0]),src=w.get([-2,1,0]),dst=w.get([-1,0,0]),sw=w.get([-3,0,0])
+const total=src.count
+advance(w,20);assert.equal(h.count,0);assert.equal(src.count,total)
+w.use(sw);w.step();assert.equal(h.count,1);assert.equal(src.count,total-1)
+advance(w,7);assert.equal(dst.count,0)
+w.step();assert.equal(dst.count,1);assert.equal(src.count,total-2)
+advance(w,2);assert.equal(w.get([0,0,0]).power,1)
+w.use(sw);advance(w,20);assert.equal(dst.count,1)
+w.use(sw);advance(w,8*total);assert.equal(dst.count,total)
+assert.equal(src.count+h.count,0)
+assert.ok(!w.put([0,2,0],'hopper',4))
+console.log('PASS: migration, version guards, bulb memory, comparator, hopper locking, conservation and cooldown')
 const fs=require('node:fs'),vm=require('node:vm')
 const env={TextEncoder,TextDecoder,console,assert,Blob,Response,CompressionStream,DecompressionStream}
 vm.runInNewContext(fs.readFileSync(__dirname+'/sim.js','utf8')+'\n'+fs.readFileSync(__dirname+'/nbt.js','utf8')+`
@@ -71,6 +94,23 @@ vm.runInNewContext(fs.readFileSync(__dirname+'/sim.js','utf8')+'\n'+fs.readFileS
   let catalog=w=>Array.from(w.cells.values()).map(b=>[b.t,switcher(b.t)&&b.f<4?b.f:b.d,b.f,b.n,b.on,b.extended].join('|')).sort().join(',')
   assert.equal(catalog(restored),catalog(original))
  }
+ for(const [version,dv] of releases)for(const lite of [true,false]){
+  const w=sample(8,version);w.use(w.get([-3,0,0]));w.step()
+  const modern=version!=='1.20.1'
+  if(modern){w.put([2,0,2],'copper_bulb').on=true}
+  if(dv>=4903)w.put([3,0,2],'sulfur')
+  if(dv===5141)w.put([4,0,2],'snow_bricks')
+  const obj=schematic(w,lite,false)
+  assert.equal(obj.DataVersion??obj.MinecraftDataVersion,dv)
+  const restored=await loadNBT(await gzipNBT(w,lite,false))
+  assert.equal(restored.version,version)
+  assert.equal(restored.cells.size,w.cells.size)
+  const inv=x=>[...x.cells.values()].filter(b=>container(b.t)).map(b=>b.count).sort().join()
+  assert.equal(inv(restored),inv(w))
+  assert.equal([...restored.cells.values()].find(b=>b.t==='hopper').ready,8)
+  if(modern)assert.ok([...restored.cells.values()].find(b=>b.t==='copper_bulb').on)
+ }
+ console.log('PASS: 8 version-specific compressed inventory and block round trips')
  console.log('PASS: 12 gzip NBT and Litematic round trips incl. orientations, palette bit boundaries and barrel levels')
 })()
 `,env).catch(e=>{console.error(e);process.exitCode=1})

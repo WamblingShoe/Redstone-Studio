@@ -1,10 +1,10 @@
 # Redstone Studio · Continuación del trabajo
 
-Objetivo de Ángel: construir en un mundo 3D sin capas y probar mecanismos trasladables a Minecraft Java, sin componentes inventados. Trabajo autorizado en WamblingShoe/Redstone-Studio con GitHub Pages sobre main. Rama de seguridad archive/aurora-4.1, commit 5dd03df475e6b9b76cc57c0c4cd1167e2fc4e605. No sobrescribir guardados antiguos redstone.v1 ni rs.projects.v1. No publicar recursos del juego. Referencia elegida Java 1.20.1 (3465). No asegurar paridad sin comprobar en el juego.
+Objetivo de Ángel: construir en un mundo 3D sin capas y probar mecanismos trasladables a Minecraft Java, sin componentes inventados. Trabajo autorizado en WamblingShoe/Redstone-Studio con GitHub Pages sobre main. Rama de seguridad archive/aurora-4.1, commit 5dd03df475e6b9b76cc57c0c4cd1167e2fc4e605. No sobrescribir guardados antiguos redstone.v1 ni rs.projects.v1. No publicar recursos del juego. El perfil predeterminado ahora es Java 26.4.1 (5141). No asegurar paridad sin comprobar en el juego.
 
 ## Estado · taller Java
 
-Rama java-workbench. Puntos 478386d, efe1e19, b912837 y 8e29ac4. Los cambios posteriores están en el historial Git. El taller sustituye el editor de capas. El archivo index.html carga sim.js, nbt.js, voxel.js y workbench.js. CSS en workbench.css. Versión de caché v6.
+Rama java-workbench. Puntos 478386d, efe1e19, b912837 y 8e29ac4. Los cambios posteriores están en el historial Git. El taller sustituye el editor de capas. El archivo index.html carga sim.js, nbt.js, voxel.js y workbench.js. CSS en workbench.css. Versión de caché v7.
 
 - sim.js implementa los estados, señales y eventos discretos. voxel.js proyecta y selecciona caras. nbt.js serializa e importa un subconjunto. workbench.js controla la edición 3D, historial, archivos, traducciones y ejemplos.
 - Ejecutar node check.cjs y node ui-test.cjs en Redstone-Studio. Pasan pruebas internas de circuitos, caras, rebobinado, selección y doce recorridos gzip. Los escenarios están en sample(0)…sample(6).
@@ -18,9 +18,15 @@ Base 8b158f1. La demo ?build=5 guía el ciclo de palanca y piedra lateral. sim.j
 
 Pasan node check.cjs y node ui-test.cjs con carga en espera, ciclos de extensión y retracción, cambios lejanos, bloqueo simultáneo en ambos órdenes y rebobinado de la demo. Falta contraste real en Java 1.20.1. Primera comparación reproducible en ?build=5 con pistón hacia el este en (0,0,0), piedra delante, piedra en (0,2,0), palanca encima. Esperar 5 ticks entre acciones. Encender, poner piedra en (0,0,1), apagar, quitar esa piedra. El simulador espera extensión 0,1,1,0 respectivamente. Registrar lo observado en el juego por separado.
 
+## Tercera sesión · v7 · 28 de diciembre
+
+Base 9b0cda2, primer punto 3e78613. Los perfiles de Java afectan al catálogo, las demos, el formato de los objetos y los metadatos de estructuras. La física común sigue siendo aproximada. El selector conserva los bloques y rechaza cambios incompatibles. Las versiones son 1.20.1, 1.21.11, 26.2 y 26.4.1. Los proyectos sin versión conservan 1.20.1. La versión más reciente está fijada explícitamente en sim.js, sin actualizaciones automáticas. Revisar las publicaciones de Mojang antes de añadir otro perfil.
+
+Probar ?build=8&java=26.4.1 para tolvas y ?build=9&java=26.4.1 para la bombilla. Se simulan cantidades de piedra sin atributos, se reagrupan las pilas y solo se leen los cuatro DataVersion declarados. Pasan las pruebas de cambio de perfil, migración, transferencia, temporización, bloqueo, lectura del comparador, memoria y 20 recorridos comprimidos. La importación en Minecraft y Litematica sigue sin comprobarse. Los perfiles nuevos no implican validación de toda la física de cada versión.
+
 ## Cómo retomar
 
 1. Comprobar el último commit de main y java-workbench en GitHub. Trabajar desde la versión remota actualizada. La carpeta local puede contener archivos antiguos de Aurora sin seguimiento. Ignorar engine.js, studio.js, style.css, test.js y workbench.html. Ejecutar node check.cjs y node ui-test.cjs.
-2. Comparar en un mundo creativo de Java 1.20.1 la escalera, bloqueo, comparador, torre y pistón con alimentación diagonal. Registrar el estado por tick frente al simulador. Ver README para los límites. Si no se dispone del juego, avanzar con las pruebas de pistones en movimiento y marcar la comparación como pendiente.
-3. Ampliar las notificaciones indirectas y la prioridad de ticks. Implementar pistones en movimiento, inventarios y tolvas. Mantener el rechazo explícito de bloques no soportados.
+2. Probar primero los dos archivos exportados en Java 26.4.1 y Litematica. Comparar en un mundo creativo de Java 1.20.1 la escalera, bloqueo, comparador, torre y pistón con alimentación diagonal. Registrar el estado por tick frente al simulador. Ver README para los límites. Si no se dispone del juego, avanzar con las pruebas de pistones en movimiento y marcar la comparación como pendiente.
+3. Ampliar las notificaciones indirectas y la prioridad de ticks. Implementar pistones en movimiento, ranuras individuales y temporización de cadenas de tolvas. Mantener el rechazo explícito de bloques no soportados.
 4. Guardar avances en java-workbench y actualizar main sin forzar solo si ambas ramas contienen los cambios previos. Actualizar este documento con resultados y siguiente prueba.

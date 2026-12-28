@@ -3,11 +3,11 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Redstone Studio · Java Workbench</title>
 <meta name="description" content="Build in 3D, inspect redstone signals and export Java Edition layouts as Litematica or structure files.">
-<link rel="stylesheet" href="workbench.css?v=6">
+<link rel="stylesheet" href="workbench.css?v=7">
 </head>
 <body>
 <header><div class="brand"><svg viewBox="0 0 34 36" width="32" height="34"><path fill="#fa444f" d="M1 10 17 1 33 10 17 19Z"/><path fill="#ba243a" d="M1 12 16 21 16 35 1 26Z"/><path fill="#7e1b31" d="M18 21 33 12 33 26 18 35Z"/><path fill="#ffe4cf" d="M9 10 17 6 25 10 17 14Z"/></svg>Redstone <b>Studio</b></div>
-<span class="badge">JAVA · 1.20.1</span><select id="demo" aria-label="Circuit"></select>
+<select id="version" aria-label="Java Edition"></select><select id="demo" aria-label="Circuit"></select>
 <div class="spacer"></div><button id="lang">EN</button><button id="help">?</button><button id="files"></button><button id="share"></button><button class="hot" id="export"></button></header>
 <main>
 <aside id="library"><small id="palTitle"></small><div id="palette"></div></aside>
@@ -22,6 +22,7 @@
 <div id="detail"></div>
 <div id="lesson" hidden><div id="qcText"></div><button id="qcAction"></button></div>
 <div class="row"><button id="use"></button><button id="rotate"></button></div>
+<input id="exact" type="number" aria-label="Items" min="0" max="1728" step="1" hidden>
 <label id="amountWrap" hidden><span id="amountLabel"></span><input id="amount" type="range" min="0" max="15"></label>
 <div class="group"><small id="sig"></small><canvas id="scope" width="408" height="162"></canvas>
 <div id="pins"></div><div class="row"><button id="pin"></button><button id="watch"></button></div></div>
@@ -32,5 +33,5 @@
 <code id="clock"></code><input type="range" id="time" min="0" max="128" value="0" aria-label="Timeline"><code id="total"></code><a href="https://github.com/WamblingShoe/Redstone-Studio" target="_blank" rel="noopener">☆ GitHub</a></footer>
 <dialog id="modal"><div class="row"><h2 id="title"></h2><button id="close">×</button></div><div id="content"></div></dialog>
 <input hidden id="upload" type="file" accept=".json,.litematic,.nbt">
-<script src="sim.js?v=6"></script><script src="nbt.js?v=6"></script><script src="voxel.js?v=6"></script><script src="workbench.js?v=6"></script>
+<script src="sim.js?v=7"></script><script src="nbt.js?v=7"></script><script src="voxel.js?v=7"></script><script src="workbench.js?v=7"></script>
 </body></html>

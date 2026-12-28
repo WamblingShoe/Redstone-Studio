@@ -4,11 +4,11 @@ let es=navigator.language.startsWith('es'),world,tool='use',selected=null,direct
 let frames=[],index=0,undo=[],redo=[],watch=null,pins=[],drag=null,mode='',boxA,boxB,clip=null,anchor=null
 const SLOT='rs.java.1',PROJECTS='rs.java.projects',colors=['#85dfca','#ffc27b','#bfa1ff']
 const tr=(a,b)=>es?a:b
-const spanish=['Piedra','Cristal','Lana blanca','Lana roja','Lana cian','Obsidiana','Polvo','Antorcha','Palanca','Botón','Redstone','Repetidor','Comparador','Observador','Lámpara','Pistón','Pegajoso','Slime','Miel','Diana','Barril']
-const english=['Stone','Glass','White wool','Red wool','Cyan wool','Obsidian','Dust','Torch','Lever','Button','Redstone','Repeater','Comparator','Observer','Lamp','Piston','Sticky piston','Slime','Honey','Target','Barrel']
+const spanish=['Piedra','Cristal','Lana blanca','Lana roja','Lana cian','Obsidiana','Polvo','Antorcha','Palanca','Botón','Redstone','Repetidor','Comparador','Observador','Lámpara','Pistón','Pegajoso','Slime','Miel','Diana','Barril','Tolva','Bombilla','Azufre','Cinabrio','Ladrillo nieve']
+const english=['Stone','Glass','White wool','Red wool','Cyan wool','Obsidian','Dust','Torch','Lever','Button','Redstone','Repeater','Comparator','Observer','Lamp','Piston','Sticky piston','Slime','Honey','Target','Barrel','Hopper','Copper bulb','Sulfur','Cinnabar','Snow bricks']
 const label=t=>t==='use'?tr('Usar','Use'):t==='erase'?tr('Quitar','Remove'):t==='piston_head'?tr('Cabeza','Head'):(es?spanish:english)[kinds.indexOf(t)]
 const dirs=()=>es?['Este','Sur','Oeste','Norte','Arriba','Abajo']:['East','South','West','North','Up','Down']
-const orientable=t=>diode(t)||piston(t)||t==='observer'||t==='barrel'
+const orientable=t=>diode(t)||piston(t)||t==='observer'||container(t)
 const flat=t=>diode(t)||switcher(t)
 const cur=()=>selected&&world.get(selected)
 const makeButton=(name,action)=>{let b=document.createElement('button');b.textContent=name;b.onclick=action;return b}
@@ -42,14 +42,39 @@ function icon(t){
  }
  return a
 }
+const preferred=()=>releases.has(readLocal('rs.version'))?readLocal('rs.version'):latest
+function nextDir(d,t){
+ if(t==='hopper')return d===3?5:d===5?0:d+1
+ return (d+1)%(flat(t)?4:6)
+}
+$('version').onchange=e=>{
+ const v=e.target.value
+ const incompatible=[...new Set([...world.cells.values()].filter(b=>!available(v,b.t)).map(b=>label(b.t)))]
+ if(!releases.has(v)||incompatible.length){
+  $('version').value=world.version
+  return notice(tr('Incompatibles con Java ','Unsupported in Java ')+v+' · '+incompatible.join(', '))
+ }
+ before();world.version=v;storeLocal('rs.version',v)
+ choose('use');frames=[];index=0;record();save();language()
+ notice('Java '+v+' · '+kinds.filter(t=>available(v,t)).length+tr(' bloques',' blocks')+' · DataVersion '+releases.get(v))
+}
 function language(){
+ $('version').replaceChildren(...Array.from(releases.keys(),v=>new Option('Java '+v,v)))
+ $('version').value=world.version
+ $('version').title=tr('Versión de Java · cambia el inventario y los formatos de archivo','Java version · changes palette and file formats')
  document.documentElement.lang=es?'es':'en'
  const options=es?['Escalera de pulsos','Torre de antorchas','Elevador doble','Bloqueo de repetidor','Resta con barriles','Cuasiconectividad','Mundo vacío','Personalizado']:['Pulse staircase','Torch tower','Twin lift','Repeater lock','Barrel subtraction','Quasi-connectivity','Empty world','Custom']
- $('demo').replaceChildren(...options.map((n,i)=>new Option(n,String(i))));$('demo').lastChild.disabled=true
+ options.push(tr('Tolva con bloqueo','Locked hopper'),tr('Memoria de cobre','Copper memory'))
+ const choices=options.map((n,i)=>new Option(n,String(i)))
+ choices[7].disabled=true
+ if(!available(world.version,'copper_bulb'))choices.pop()
+ choices.push(choices.splice(7,1)[0])
+ $('demo').replaceChildren(...choices)
  for(const [id,a,b] of [['files','Proyectos','Projects'],['share','Compartir','Share'],['export','Exportar ↗','Export ↗'],['lang','EN','ES'],['palTitle','Inventario','Inventory'],['ins','Inspector','Inspector'],['select','Selección','Select'],['paste','Pegar','Paste'],['copy','Copiar','Copy'],['cut','Cortar','Cut'],['mirror','Reflejar','Mirror'],['place','Pegar aquí','Place here'],['plan','Planta','Top'],['sig','Últimos 64 ticks','Last 64 ticks'],['pin','Fijar','Pin'],['slice','Corte visual','Cutaway'],['list','Materiales','Materials'],['use','Activar','Use'],['rotate','Girar','Rotate']])$(id).textContent=tr(a,b)
  for(const [id,a,b] of [['auto','Órbita','Orbit'],['home','Centrar','Fit'],['undo','Deshacer','Undo'],['redo','Rehacer','Redo'],['orient','Dirección de salida · R','Output direction · R'],['numbers','Mostrar señales','Power levels'],['back','Tick anterior','Previous tick'],['next','Tick siguiente','Next tick']])$(id).title=tr(a,b)
  $('palette').replaceChildren()
  for(const t of ['use','erase',...kinds.slice(6),...kinds.slice(0,6)]){
+  if(!available(world.version,t))continue
   const btn=makeButton('',()=>choose(t)),s=document.createElement('span')
   s.textContent=label(t);btn.dataset.type=t;btn.title=kinds.includes(t)?'minecraft:'+t:label(t)
   if(kinds.includes(t))btn.append(icon(t))
@@ -61,13 +86,14 @@ function language(){
 }
 function choose(t){
  mode='';tool=t;spin=false;aim=null;boxA=boxB=anchor=null
+ if(t==='hopper')direction=5
  if(flat(t))direction%=4
  refresh()
 }
 function placement(hit){
- if(!hit||!valid(hit.at)||hit.at[1]>cut||world.get(hit.at)||!kinds.includes(tool))return null
+ if(!hit||!valid(hit.at)||hit.at[1]>cut||world.get(hit.at)||!kinds.includes(tool)||!available(world.version,tool))return null
  const f=switcher(tool)||torch(tool)?hit.d:4
- const b=fresh(hit.at,tool,flat(tool)?direction%4:orientable(tool)?direction:0,f,tool==='barrel'?0:tool==='target'?15:1)
+ const b=fresh(hit.at,tool,flat(tool)?direction%4:orientable(tool)?direction:0,f,container(tool)?0:tool==='target'?15:1)
  return world.supported(b)?b:null
 }
 function sampleState(){
@@ -89,21 +115,24 @@ function before(){
 }
 function loadWorld(w,id=7,remember=false,reset=true){
  if(remember)before()
+ const changed=world?.version!==w.version
  world=w;selected=null;watch=null;pins=[];index=0;frames=[];record()
  active=id;cut=23;$('limit').value=23;spin=false;playing=true;direction=0
  if(reset)fit()
  if(id===0){selected=[10,4,0];pins=[[10,4,0],[10,4,2],[10,4,4]]}
+ if(id===8){w.tutorial=8;selected=[-3,0,0];pins=[[-3,0,0],[-2,0,0],[0,0,0]]}
+ if(id===9){w.tutorial=9;selected=[-2,0,0];pins=[[-2,0,0],[-1,0,0],[0,0,0]]}
  if(id===2)selected=[-4,0,0]
  if(id===3)selected=[0,0,0]
  if(id===4)selected=[0,0,0]
  if(id===5){w.qcDemo=true;selected=[0,3,0];pins=[[0,3,0],[0,0,0]]}
- choose('use')
+ choose('use');if(changed)language()
 }
 function restore(from,to){
  if(!from.length)return
  to.push(world.encode());loadWorld(World.decode(from.pop()),7,false,false);playing=false;save();refresh()
 }
-function state(p){const a=p&&world.get(p);return a?[a.t,a.d,a.n,a.on,a.power,a.extended,a.lit,a.locked,a.mask].join('/'):'air'}
+function state(p){const a=p&&world.get(p);return a?[a.t,a.d,a.n,a.on,a.power,a.extended,a.lit,a.locked,a.mask,a.count,a.high].join('/'):'air'}
 function rewind(i){
  if(!frames[i])return
  playing=false;index=i;const frame=frames[i];world.serial=frame.serial;world.tick=frame.tick;world.cells=structuredClone(frame.cells);world.base.clear();world.settle();aim=null;refresh()
@@ -179,7 +208,25 @@ function refresh(){
  diagnostics()
 }
 const qcSide=[0,0,1]
+function lessonInput(){
+ const a=world.get(world.tutorial===8?[-3,0,0]:[-2,0,0])
+ return world.tutorial===8&&a?.t==='lever'||world.tutorial===9&&a?.t==='stone_button'?a:null
+}
 function qcGuide(){
+ const input=lessonInput()
+ if(input){
+  $('lesson').hidden=false
+  const source=world.get([-2,1,0]),h=world.get([-2,0,0]),out=world.get([-1,0,0])
+  $('qcAction').disabled=input.t==='stone_button'&&input.on
+  if(world.tutorial===8){
+   $('qcText').textContent=tr('Origen → Tolva → Destino','Source → Hopper → Output')+'\n'+[source,h,out].map(b=>b?.count??'–').join('   →   ')
+   $('qcAction').textContent=input.on?tr('Desbloquear tolva','Unlock hopper'):tr('Bloquear tolva','Lock hopper')
+  }else{
+   $('qcText').textContent=tr('Cada pulso invierte la luz. El comparador lee su estado.','Each pulse toggles the light. The comparator reads its state.')
+   $('qcAction').textContent=input.on?tr('Pulso activo','Pulse active'):tr('Pulsar botón','Push button')
+  }
+  return
+ }
  const p=world.get([0,0,0]),lever=world.get([0,3,0]),stone=world.get(qcSide)
  const visible=world.qcDemo&&piston(p?.t)&&p.d===0&&lever?.t==='lever'&&(!stone||stone.t==='stone')
  $('lesson').hidden=!visible
@@ -191,6 +238,8 @@ function qcGuide(){
  $('qcAction').textContent=p.waiting?(stone?tr('Quitar piedra lateral','Remove side stone'):tr('Poner piedra lateral','Place side stone')):lever.on?tr('Apagar palanca','Switch off'):tr('Activar palanca','Switch on')
 }
 $('qcAction').onclick=()=>{
+ const input=lessonInput()
+ if(input){use(input);return}
  const p=world.get([0,0,0]),a=world.get(qcSide)
  if(!world.qcDemo||!piston(p?.t)||p.event)return
  selected=p.p
@@ -225,16 +274,24 @@ function diagnostics(){
   if(b.burn>world.tick)info.push(tr('Antorcha quemada','Burned out'))
   if(b.due)info.push('Δt '+(b.due-world.tick))
   if(b.strong||b.weak)info.push(b.strong?tr('Potencia fuerte','Strong power'):tr('Potencia débil','Weak power'))
-  if(t==='barrel')info.push(tr('Contenido equivalente en piedra','Equivalent stone inventory'))
+  if(container(t))info.push(tr('Piedra ','Stone ')+b.count+' / '+capacity(t))
+  if(t==='hopper')info.push(b.locked?tr('Bloqueada','Locked'):b.ready>world.tick?'Δt '+(b.ready-world.tick):tr('Disponible','Ready'))
+  if(t==='copper_bulb')info.push(b.on?tr('Encendida','Lit'):tr('Apagada','Unlit'),tr('Entrada ','Input ')+(b.high?15:0))
   if(t==='target')info.push(tr('Pulsa para simular una flecha','Click to simulate an arrow'))
  }
  $('detail').textContent=info.join(' · ')||(b?'minecraft:'+t:tr('Selecciona una pieza.','Select a part.'))
  $('use').hidden=!(wire(t)||switcher(t)||diode(t)||t==='target')
  $('rotate').hidden=!orientable(t)||b.extended
- $('amountWrap').hidden=!['barrel','target'].includes(t)
+ $('exact').hidden=!container(t)
+ if(container(t)){
+  $('exact').max=capacity(t)
+  if(document.activeElement!==$('exact'))$('exact').value=b.count
+ }
+ $('amountWrap').hidden=!['barrel','hopper','target'].includes(t)
  if(!$('amountWrap').hidden){
-  $('amount').min=t==='target'?1:0;$('amountLabel').textContent=tr('Nivel ','Level ')+b.n
-  if(document.activeElement!==$('amount'))$('amount').value=b.n
+  $('amount').min=t==='target'?1:0;$('amount').max=container(t)?capacity(t):15
+  $('amountLabel').textContent=container(t)?tr('Unidades','Items'):tr('Nivel ','Level ')+b.n
+  if(document.activeElement!==$('amount'))$('amount').value=container(t)?b.count:b.n
  }
  $('pin').disabled=!selected;$('watch').disabled=!selected&&!watch
  $('watch').textContent=watch?'◉ '+watch.join(',')+' ×':tr('Vigilar','Watch')
@@ -272,7 +329,7 @@ function trial(){
  const proposed=new Set()
  for(let b of clip.data){
   const q=add(b.p,anchor)
-  if(!valid(q)||world.get(q)||q[1]>cut)return false
+  if(!available(world.version,b.t)||!valid(q)||world.get(q)||q[1]>cut)return false
   if(full(b.t))proposed.add(key(q))
  }
  return clip.data.every(b=>!thin(b.t)||world.supported({...b,p:add(b.p,anchor)})||proposed.has(key(vec(add(b.p,anchor),opp(b.f)))))
@@ -282,6 +339,8 @@ function stamp(){
  before()
  for(let b of clip.data){
   let p=add(b.p,anchor),c=fresh(p,b.t,b.d,b.f,b.n,b.on)
+  if(container(b.t))c.count=b.count
+  if(b.t==='copper_bulb')c.high=b.high
   c.extended=b.extended;c.since=-10;if(b.t==='stone_button'&&b.on)c.due=world.tick+20
   world.cells.set(key(p),c)
  }
@@ -347,21 +406,31 @@ $('plan').onclick=()=>{spin=false;yaw=0;elev=Math.PI/2;refresh()}
 $('auto').onclick=()=>{spin=!spin;aim=null;refresh()}
 $('numbers').onclick=()=>{levels=!levels;refresh()}
 $('limit').oninput=e=>{cut=+e.target.value;aim=null;refresh()}
-$('orient').onclick=()=>{if(mode==='paste')transform(false);else{direction=(direction+1)%(flat(tool)?4:6);refresh()}}
+$('orient').onclick=()=>{if(mode==='paste')transform(false);else{direction=nextDir(direction,tool);refresh()}}
 $('select').onclick=()=>begin(mode==='select'?'':'select')
 $('copy').onclick=()=>capture(false);$('cut').onclick=()=>capture(true);$('paste').onclick=()=>begin('paste')
 $('turn').onclick=()=>transform(false);$('mirror').onclick=()=>transform(true);$('place').onclick=stamp;$('cancel').onclick=()=>choose('use')
 $('undo').onclick=()=>restore(undo,redo);$('redo').onclick=()=>restore(redo,undo)
 $('use').onclick=()=>use(cur())
-$('rotate').onclick=()=>{let b=cur();if(!b||b.extended)return;before();b.d=(b.d+1)%(diode(b.t)?4:6);b.seen=null;b.due=0;b.power=0;commit()}
-$('amount').onchange=e=>{if(cur()){before();cur().n=+e.target.value;commit()}}
+$('rotate').onclick=()=>{let b=cur();if(!b||b.extended)return;before();b.d=nextDir(b.d,b.t);b.seen=null;b.due=0;b.power=0;commit()}
+$('exact').onchange=$('amount').onchange=e=>{
+ const b=cur()
+ if(!b||(!container(b.t)&&b.t!=='target'))return
+ const n=Number(e.target.value)
+ if(!Number.isInteger(n)||n<(container(b.t)?0:1)||n>(container(b.t)?capacity(b.t):15)||e.target.value===''){
+  e.target.value=container(b.t)?b.count:b.n;return
+ }
+ before()
+ if(container(b.t)){b.count=n;b.n=level(b)}else b.n=n
+ commit()
+}
 $('pin').onclick=()=>{if(!selected)return;if(pins.length>=3)return notice(tr('Quita una señal primero','Remove a trace first'));pins.push(selected.slice());refresh()}
 $('watch').onclick=()=>{watch=watch?null:selected?.slice();refresh()}
 $('play').onclick=()=>{playing=!playing;refresh()}
 $('next').onclick=()=>{playing=false;tick();refresh()}
 $('back').onclick=()=>rewind(index-1)
 $('time').oninput=e=>rewind(+e.target.value)
-$('demo').onchange=e=>{const id=+e.target.value;loadWorld(sample(id),id,true)}
+$('demo').onchange=e=>{const id=+e.target.value;loadWorld(sample(id,world.version),id,true)}
 $('lang').onclick=()=>{es=!es;storeLocal('rs.lang',es?'es':'en');language()}
 function download(blob,name){
  const link=document.createElement('a'),url=URL.createObjectURL(blob)
@@ -374,8 +443,8 @@ function row(a,b){
  $('content').append(item)
 }
 $('help').onclick=()=>dialog(tr('Taller Java','Java workbench'),es?
- '<p><b>Construcción</b> Elige una pieza y pulsa una cara para construir al lado. El suelo es de piedra en Y = −1. Pulsa R para cambiar la dirección de salida antes de colocar. Los ojos del observador miran en sentido contrario a su salida. Usa clic derecho o Quitar para romper.</p><p><b>Cámara</b> Arrastra para girar, Mayús + arrastrar para desplazar, rueda para acercar. El corte visual permite acceder a caras ocultas. La simulación sigue activa detrás del corte.</p><p><b>Pruebas</b> Con Usar, pulsa una palanca, botón o diana. Pulsa el polvo aislado para cambiar su forma. El repetidor cambia de retardo y el comparador de modo. Un tick de redstone son dos ticks de juego. Espacio pausa, coma retrocede y punto avanza. Las tres curvas muestran hasta 64 ticks. Vigilar detiene el tiempo si cambia la celda.</p><p><b>Copiar</b> Marca dos esquinas, copia y pulsa la cara de destino. Se pega desde la esquina de coordenadas mínimas. Gira o refleja antes de confirmar. El recuadro rojo indica colisión o falta de soporte.</p><p><b>Precisión</b> La referencia es Java 1.20.1. El motor aproxima el orden de actualizaciones, la cuasiconectividad, los pulsos breves y las interacciones entre pistones. No reproduce chunks, entidades, inventarios arbitrarios ni eventos pendientes al exportar. Verifica los tiempos críticos en un mundo de pruebas.</p>':
- '<p><b>Build</b> Select a part and click a face. Stone floor at Y = −1. R sets the output direction. Observer eyes face away from the output. Right-click or Remove to break.</p><p><b>Camera</b> Drag to orbit, Shift-drag to pan, wheel to zoom. Cutaway hides blocks without stopping the circuit.</p><p><b>Test</b> Use toggles switches, isolated dust, repeater delays and comparator mode. Click a target to simulate a hit. Two game ticks equal one redstone tick. Space pauses, comma goes back, period steps forward. Watch stops when a cell changes.</p><p><b>Copy</b> Select opposite corners and copy. Pick a destination face. The anchor is the minimum XYZ corner. Rotate or mirror before placing. Red means a collision or missing support.</p><p><b>Accuracy</b> Java 1.20.1 reference. Update order, quasi-connectivity, short pulses and piston interactions are approximate. Chunks, entities, arbitrary inventories and scheduled events on export are not reproduced. Test critical timing in a separate world.</p>')
+ '<p><b>Construcción</b> Elige una pieza y pulsa una cara para construir al lado. El suelo es de piedra en Y = −1. Pulsa R para cambiar la dirección de salida antes de colocar. Los ojos del observador miran en sentido contrario a su salida. Usa clic derecho o Quitar para romper.</p><p><b>Cámara</b> Arrastra para girar, Mayús + arrastrar para desplazar, rueda para acercar. El corte visual permite acceder a caras ocultas. La simulación sigue activa detrás del corte.</p><p><b>Pruebas</b> Con Usar, pulsa una palanca, botón o diana. Pulsa el polvo aislado para cambiar su forma. El repetidor cambia de retardo y el comparador de modo. Un tick de redstone son dos ticks de juego. Espacio pausa, coma retrocede y punto avanza. Las tres curvas muestran hasta 64 ticks. Vigilar detiene el tiempo si cambia la celda.</p><p><b>Copiar</b> Marca dos esquinas, copia y pulsa la cara de destino. Se pega desde la esquina de coordenadas mínimas. Gira o refleja antes de confirmar. El recuadro rojo indica colisión o falta de soporte.</p><p><b>Precisión</b> La referencia es Java '+world.version+'. El motor aproxima el orden de actualizaciones, la cuasiconectividad, los pulsos breves y las interacciones entre pistones. No reproduce chunks, entidades, inventarios arbitrarios ni eventos pendientes al exportar. Verifica los tiempos críticos en un mundo de pruebas.</p>':
+ '<p><b>Build</b> Select a part and click a face. Stone floor at Y = −1. R sets the output direction. Observer eyes face away from the output. Right-click or Remove to break.</p><p><b>Camera</b> Drag to orbit, Shift-drag to pan, wheel to zoom. Cutaway hides blocks without stopping the circuit.</p><p><b>Test</b> Use toggles switches, isolated dust, repeater delays and comparator mode. Click a target to simulate a hit. Two game ticks equal one redstone tick. Space pauses, comma goes back, period steps forward. Watch stops when a cell changes.</p><p><b>Copy</b> Select opposite corners and copy. Pick a destination face. The anchor is the minimum XYZ corner. Rotate or mirror before placing. Red means a collision or missing support.</p><p><b>Accuracy</b> Java '+world.version+' reference. Update order, quasi-connectivity, short pulses and piston interactions are approximate. Chunks, entities, arbitrary inventories and scheduled events on export are not reproduced. Test critical timing in a separate world.</p>')
 $('list').onclick=()=>{
  dialog(tr('Lista de materiales','Materials'),'<p>'+tr('Sin contar el suelo de piedra.','Stone floor excluded.')+'</p>')
  const counts={}
@@ -384,7 +453,7 @@ $('list').onclick=()=>{
 }
 $('export').onclick=()=>{
  playing=false;refresh()
- dialog(tr('Llevar a Java','Export to Java'),'<p>'+tr('Se exporta el montaje completo en su posición actual. No se guardan los ticks pendientes. Prueba primero en un mundo creativo de Java 1.20.1.','Exports the whole current build without pending ticks. Test first in a Java 1.20.1 creative world.')+'</p><label><input type="checkbox" id="floor" checked> '+tr('Incluir base de piedra','Include stone foundation')+'</label><p>'+tr('Litematica: coloca el archivo en la carpeta schematics de tu instancia. Para bloques de estructuras usa .nbt. Los barriles se representan con piedra equivalente.','For Litematica, put the file in the instance schematics folder. Use .nbt for structure blocks. Barrel levels are represented with stone.')+'</p>')
+ dialog(tr('Llevar a Java','Export to Java'),'<p>'+tr('Se exporta el montaje completo en su posición actual. No se guardan los ticks pendientes. Prueba primero en un mundo creativo de Java '+world.version+'.','Exports the whole current build without pending ticks. Test first in a Java '+world.version+' creative world.')+'</p><label><input type="checkbox" id="floor" checked> '+tr('Incluir base de piedra','Include stone foundation')+'</label><p>'+tr('Litematica: coloca el archivo en la carpeta schematics de tu instancia. Para bloques de estructuras usa .nbt. Tolvas y barriles solo admiten piedra.','For Litematica, put the file in the instance schematics folder. Use .nbt for structure blocks. Hoppers and barrels support stone only.')+'</p>')
  for(const lite of [true,false]){
   const ext=lite?'litematic':'nbt'
   $('content').append(makeButton('↓ .'+ext,async()=>{
@@ -458,10 +527,13 @@ function init(){
    const raw=location.hash.slice(1)
    dialog('Aurora','<p>'+tr('Este enlace pertenece a la versión anterior. Los componentes virtuales no tienen equivalencia directa en Java. Descarga el diseño original.','This is a legacy circuit. Its virtual components cannot be translated directly to Java. Download the original design.')+'</p>')
    $('content').append(makeButton('↓ JSON',()=>json({circuit:raw},'aurora')))
-  }else if(demoKey!==null&&/^[0-6]$/.test(demoKey))id=+demoKey
+  }else if(demoKey!==null&&/^[0-689]$/.test(demoKey))id=+demoKey
   else if(readLocal(SLOT)){w=World.decode(readLocal(SLOT));id=7}
  }catch{msg=tr('Diseño no compatible','Unsupported design')}
- resize();loadWorld(w||sample(id),id);language();scene()
+ const requested=new URLSearchParams(location.search).get('java')
+ const version=releases.has(requested)?requested:preferred()
+ if(id===9&&!available(version,'copper_bulb')){id=6;msg=tr('La bombilla requiere un perfil moderno','Copper bulb needs a newer profile')}
+ resize();loadWorld(w||sample(id,version),id);language();scene()
  if(msg)notice(msg)
 }
 window.onresize=()=>{resize();dirty=true}
