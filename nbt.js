@@ -48,7 +48,16 @@ function blockState(w,b){
   if(t==='comparator')a.mode=on?'subtract':'compare'
  }
  if(t==='hopper'){a.facing=names[d];a.enabled=String(!b.locked)}
- if(t==='copper_bulb'){a.lit=String(on);a.powered=String(!!b.high)}
+ if(bulb(t)){a.lit=String(on);a.powered=String(!!b.high)}
+ if(plate(t)){if(gauge(t))a.power=String(b.power);else a.powered=String(on)}
+ if(t==='daylight_detector'){a.inverted=String(on);a.power=String(b.power)}
+ if(t==='cake')a.bites=String(n)
+ if(t==='composter'||t==='water_cauldron'||t==='powder_snow_cauldron')a.level=String(n)
+ if(t==='note_block'){a.note=String(n);a.powered=String(!!b.high)}
+ if(stairs(t)||chest(t)||hatch(t))a.facing=names[d%4]
+ if(hatch(t)){a.open=String(on);a.powered=String(!!b.high)}
+ if(boxStore(t)||dispenser(t))a.facing=names[d]
+ if(dispenser(t))a.triggered=String(!!b.high)
  if(t==='barrel'){a.facing=names[d];a.open='false'}
  if(piston(t)){a.facing=names[d];a.extended=String(b.extended)}
  if(t==='piston_head'){a.facing=names[d];a.type=w.near(b,opp(d))?.t==='sticky_piston'?'sticky':'normal';a.short='false'}
@@ -65,7 +74,7 @@ function entityData(w,b){
   const n=units(s)
   Items.push({Slot:Uint8Array.of(i),id:'minecraft:'+items[itemId(s)],...(releases.get(w.version)<3837?{Count:Uint8Array.of(n)}:{count:n})})
  })
- return {id:'minecraft:'+b.t,Items,...(b.t==='hopper'?{TransferCooldown:Math.max(0,b.ready-w.tick)}:{})}
+ return {id:'minecraft:'+(boxStore(b.t)?'shulker_box':b.t),Items,...(b.t==='hopper'?{TransferCooldown:Math.max(0,b.ready-w.tick)}:{})}
 }
 function packStates(index,paletteSize){
  const bits=Math.max(2,Math.ceil(Math.log2(paletteSize)))
@@ -178,13 +187,21 @@ function fromSchematic(data){
   let f=4,n=1,on=false
   if(t==='redstone_wall_torch'){t='redstone_torch';f=d;d=0}
   if(!kinds.includes(t)||!available(version,t)){missing.add(t);continue}
-  if(modelOnly(t)&&(tile||Object.keys(a).length))throw Error(t+' · unsupported state / NBT')
+  if((modelOnly(t)||falling(t))&&(tile||Object.keys(a).length))throw Error(t+' · unsupported state / NBT')
+  if(plate(t)){on=a.powered==='true'||Number(a.power)>0;n=Number(a.power)||1}
+  if(t==='cake')n=Number(a.bites||0)
+  if(t==='composter'||t==='water_cauldron'||t==='powder_snow_cauldron')n=Number(a.level??defaultN(t))
+  if(t==='daylight_detector'){on=a.inverted==='true';n=on?15-Number(a.power||0):Number(a.power||0)}
+  if(t==='note_block')n=Number(a.note||0)
+  if(hatch(t))on=a.open==='true'
+  if(chest(t)&&a.type&&a.type!=='single')throw Error('double chest')
+  if(stairs(t)&&(a.half==='top'||a.shape&&a.shape!=='straight')||t.endsWith('_trapdoor')&&a.half==='top'||a.waterlogged==='true'&&extraKind(t))throw Error(t+' · unsupported state')
   if(switcher(t)){f=a.face==='wall'?d:a.face==='ceiling'?5:4;on=a.powered==='true'}
   if(diode(t)||t==='observer')d=opp(d)
   if(t==='repeater')n=Number(a.delay||1)
   if(t==='comparator')on=a.mode==='subtract'
   if(t==='target')n=15
-  if(t==='copper_bulb')on=a.lit==='true'
+  if(bulb(t))on=a.lit==='true'
   let total=0,contents
   if(container(t)){
    const records=tile?.Items||[],slots=new Set()
@@ -205,7 +222,7 @@ function fromSchematic(data){
    inventory(b,contents)
    if(t==='hopper')b.ready=Math.max(0,Math.min(8,tile?.TransferCooldown||0))
   }
-  if(t==='copper_bulb')b.high=a.powered==='true'
+  if(bulb(t)||dispenser(t)||hatch(t)||t==='note_block')b.high=a.powered==='true'
   b.extended=piston(t)&&a.extended==='true'
  }
  if(missing.size)throw Error([...missing].slice(0,5).join(', ').slice(0,100))

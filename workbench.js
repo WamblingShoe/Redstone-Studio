@@ -9,8 +9,8 @@ const spanish=['Piedra','Cristal','Lana blanca','Lana roja','Lana cian','Obsidia
 const english=['Stone','Glass','White wool','Red wool','Cyan wool','Obsidian','Dust','Torch','Lever','Button','Redstone','Repeater','Comparator','Observer','Lamp','Piston','Sticky piston','Slime','Honey','Target','Barrel','Hopper','Copper bulb','Sulfur','Cinnabar','Snow bricks']
 const label=t=>t==='use'?tr('Usar','Use'):t==='erase'?tr('Quitar','Remove'):t==='piston_head'?tr('Cabeza','Head'):(es?spanish:english)[coreKinds.indexOf(t)]||String(t).replaceAll("_"," ").replace(/^./,c=>c.toUpperCase())
 const dirs=()=>es?['Este','Sur','Oeste','Norte','Arriba','Abajo']:['East','South','West','North','Up','Down']
-const orientable=t=>diode(t)||piston(t)||t==='observer'||container(t)
-const flat=t=>diode(t)||switcher(t)
+const orientable=t=>diode(t)||piston(t)||t==='observer'||container(t)||hatch(t)||stairs(t)||chest(t)
+const flat=t=>diode(t)||switcher(t)||hatch(t)||stairs(t)||chest(t)
 const cur=()=>selected&&world.get(selected)
 const makeButton=(name,action)=>{let b=document.createElement('button');b.textContent=name;b.onclick=action;return b}
 function readLocal(k){try{return localStorage.getItem(k)}catch{return null}}
@@ -30,7 +30,7 @@ function icon(t){
  if(wire(t)||torch(t)||diode(t)||switcher(t)){
   if(wire(t)){tile(18,3,11,36,'dark');tile(5,16,38,10,'pin');tile(18,14,12,12,'#ff5136');return a}
   if(!torch(t))tile(4,26,40,9,'board')
-  if(t==='stone_button')tile(10,12,28,15,'stone')
+  if(button(t))tile(10,12,28,15,t==='stone_button'?'stone':t)
   else if(t==='lever'){tile(21,6,6,24,'wood');tile(18,4,12,7,'metal')}
   else for(let x of torch(t)?[24]:t==='comparator'?[10,24,38]:[15,33]){
    let y=x===24?3:12;tile(x-3,y+6,6,31-y,'wood');tile(x-6,y,12,10,'#ff4e3e');tile(x-4,y,8,4,'tip')
@@ -85,7 +85,7 @@ function choose(t){
 function placement(hit){
  if(!hit||!valid(hit.at)||hit.at[1]>cut||world.get(hit.at)||!kinds.includes(tool)||!available(world.version,tool))return null
  const f=switcher(tool)||torch(tool)?hit.d:4
- const b=fresh(hit.at,tool,flat(tool)?direction%4:orientable(tool)?direction:0,f,container(tool)?0:tool==='target'?15:1)
+ const b=fresh(hit.at,tool,flat(tool)?direction%4:orientable(tool)?direction:0,f,defaultN(tool))
  return world.supported(b)?b:null
 }
 function sampleState(){
@@ -138,15 +138,24 @@ function rewind(i){
 function tick(){
  const old=state(watch)
  if(index+1<frames.length){let f=frames[++index];world.serial=f.serial;world.tick=f.tick;world.cells=structuredClone(f.cells);world.base.clear();world.settle()}
- else{world.step();index++;record()}
+ else{world.step();index++;record();if(sound11)for(const b of world.cells.values())if(b.played===world.tick)playNote11(b.n)}
  if(watch&&old!==state(watch)){playing=false;notice(tr('Cambio en tick ','Change at tick ')+world.tick)}
  if(world.drops.length){notice(tr('Piezas sin soporte: ','Unsupported parts: ')+world.drops.length);world.drops=[]}
  dirty=true
 }
+let sound11
+function playNote11(n){
+ try{
+  sound11??=new AudioContext()
+  const o=sound11.createOscillator(),g=sound11.createGain(),t=sound11.currentTime
+  o.frequency.value=185*2**(n/12);o.type='triangle';g.gain.value=.08
+  g.gain.exponentialRampToValueAtTime(.0001,t+.52);o.connect(g);g.connect(sound11.destination);o.start();o.stop(t+.54)
+ }catch{}
+}
 function use(b){
  if(!b)return
- if(switcher(b.t)||wire(b.t)||diode(b.t)||b.t==='target'){
-  before();world.use(b);commit()
+ if(interactive(b.t)){
+  before();world.use(b);if(b.t==='note_block'&&!world.near(b,4))playNote11(b.n);commit()
  }
 }
 function edit(h,erase=false){
@@ -257,6 +266,22 @@ $('qcAction').onclick=()=>{
  else world.put(qcSide,'stone')
  commit()
 }
+const min11=t=>t==='target'||plate(t)||t?.endsWith('_cauldron')?1:0
+function hint11(t){
+ if(button(t))return buttonTime(t)+tr(' ticks de pulso',' tick pulse')
+ if(plate(t))return tr('Usar simula la pisada. El nivel fija la salida ponderada.','Use simulates a step. Level sets weighted output.')
+ if(t==='daylight_detector')return tr('Nivel de luz manual · Usar invierte','Manual daylight · Use inverts')
+ if(t==='note_block')return tr('Usar cambia la nota · 0–24','Use tunes pitch · 0–24')
+ if(t==='cake')return tr('Usar come una porción · nivel de bocados','Use eats a slice · bite count')
+ if(t==='composter')return tr('Usar cambia el llenado','Use cycles fill level')
+ if(hatch(t))return tr('Apertura por señal','Signal opens gate')
+ if(t==='trapped_chest')return tr('Usar simula un jugador','Use simulates one viewer')
+ if(t==='dropper')return tr('Envía al inventario frontal · 4 ticks','Transfers into facing inventory · 4 ticks')
+ if(t==='dispenser')return tr('Inventario y pulso · sin entidades','Inventory and pulse · no entities')
+ if(falling(t))return tr('Caída simplificada','Approximate gravity')
+ if(stairs(t))return tr('R gira el tramo recto','R rotates straight steps')
+ return ''
+}
 function diagnostics(){
  qcGuide()
  const b=cur(),t=b?.t,p=world.signal(b)
@@ -266,6 +291,10 @@ function diagnostics(){
  $('coords').textContent=selected?'X '+selected[0]+'  Y '+selected[1]+'  Z '+selected[2]:'32 × 24 × 32'
  $('bars').innerHTML=Array.from({length:15},(_,i)=>'<i class="'+(i<p?'lit':'')+'"></i>').join('')
  const info=[]
+ const hint=hint11(t||tool)
+ if(hint)info.push(hint)
+ if(b&&hatch(t))info.push(b.on?tr('Abierta','Open'):tr('Cerrada','Closed'))
+ if(b&&dispenser(t)&&b.fired!==undefined)info.push('T '+b.fired+(b.sent?' · +1':''))
  if(modelOnly(t||tool))info.push(tr('Maqueta sin mecánica propia','Model without dedicated mechanics'),'minecraft:'+(t||tool))
  if(b){
   if(orientable(t))info.push(tr('Salida ','Output ')+dirs()[b.d])
@@ -285,11 +314,11 @@ function diagnostics(){
   if(b.strong||b.weak)info.push(b.strong?tr('Potencia fuerte','Strong power'):tr('Potencia débil','Weak power'))
   if(container(t))info.push(tr('Objetos ','Items ')+b.count+' · '+Math.round(100*fullness(b)/capacity(t))+'%')
   if(t==='hopper')info.push(b.locked?tr('Bloqueada','Locked'):b.ready>world.tick?'Δt '+(b.ready-world.tick):tr('Disponible','Ready'))
-  if(t==='copper_bulb')info.push(b.on?tr('Encendida','Lit'):tr('Apagada','Unlit'),tr('Entrada ','Input ')+(b.high?15:0))
+  if(bulb(t))info.push(tr('Luz ','Light ')+(b.on?brightness(t):0),b.on?tr('Encendida','Lit'):tr('Apagada','Unlit'),tr('Entrada ','Input ')+(b.high?15:0))
   if(t==='target')info.push(tr('Pulsa para simular una flecha','Click to simulate an arrow'))
  }
  $('detail').textContent=info.join(' · ')||(b?'minecraft:'+t:tr('Selecciona una pieza.','Select a part.'))
- $('use').hidden=!(wire(t)||switcher(t)||diode(t)||t==='target')
+ $('use').hidden=!interactive(t)
  $('rotate').hidden=!orientable(t)||b.extended
  $('slots').hidden=!container(t)
  $('slots').textContent=tr('Editar ranuras','Edit slots')
@@ -299,9 +328,9 @@ function diagnostics(){
   $('exact').max=capacity(t)
   if(document.activeElement!==$('exact'))$('exact').value=b.count
  }
- $('amountWrap').hidden=!simple&&t!=='target'
+ $('amountWrap').hidden=!simple&&t!=='target'&&!gauge(t)
  if(!$('amountWrap').hidden){
-  $('amount').min=t==='target'?1:0;$('amount').max=container(t)?capacity(t):15
+  $('amount').min=min11(t);$('amount').max=container(t)?capacity(t):maxN(t)
   $('amountLabel').textContent=container(t)?tr('Piedra','Stone'):tr('Nivel ','Level ')+b.n
   if(document.activeElement!==$('amount'))$('amount').value=container(t)?b.count:b.n
  }
@@ -352,8 +381,8 @@ function stamp(){
  for(let b of clip.data){
   let p=add(b.p,anchor),c=fresh(p,b.t,b.d,b.f,b.n,b.on)
   if(container(b.t))inventory(c,b.slots)
-  if(b.t==='copper_bulb')c.high=b.high
-  c.extended=b.extended;c.since=-10;if(b.t==='stone_button'&&b.on)c.due=world.tick+20
+  if(bulb(b.t)||hatch(b.t)||dispenser(b.t))c.high=b.high
+  c.extended=b.extended;c.since=-10;if(button(b.t)&&b.on)c.due=world.tick+buttonTime(b.t)
   world.cells.set(key(p),c)
  }
  anchor=null;commit()
@@ -477,9 +506,9 @@ $('slots').onclick=()=>{
 }
 $('exact').onchange=$('amount').onchange=e=>{
  const b=cur()
- if(!b||(!container(b.t)&&b.t!=='target'))return
+ if(!b||(!container(b.t)&&b.t!=='target'&&!gauge(b.t)))return
  const n=Number(e.target.value)
- if(!Number.isInteger(n)||n<(container(b.t)?0:1)||n>(container(b.t)?capacity(b.t):15)||e.target.value===''){
+ if(!Number.isInteger(n)||n<min11(b.t)||n>(container(b.t)?capacity(b.t):maxN(b.t))||e.target.value===''){
   e.target.value=container(b.t)?b.count:b.n;return
  }
  before()

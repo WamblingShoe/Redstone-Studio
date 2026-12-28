@@ -65,7 +65,7 @@ function experiment(){
  const demo=makeButton(tr('Ejemplo AND','AND example'),()=>{loadWorld(sample(11,world.version),11,true);studioTab(0)})
  function change(){
   stopLab();run.disabled=false;result.replaceChildren()
-  const logic=kind.value==='logic',button=world.cells.get(+source.value)?.t==='stone_button'
+  const logic=kind.value==='logic',button=world.cells.get(+source.value)?.t.endsWith('_button')
   desc.textContent=logic?tr('Prueba todas las combinaciones de hasta cinco palancas. Cada fila parte de una copia independiente y muestra la señal al final del intervalo.','Tests all combinations of up to five levers. Each row starts with a separate copy and samples at the end of the interval.'):tr('Simula en una copia. La palanca empieza apagada. Los botones mantienen su duración propia.','Runs in a copy. The lever starts off. Buttons use their own duration.')
   params.replaceChildren(...(logic?[field9(tr('Ticks por fila','Ticks per row'),delay),field9(tr('Salida binaria esperada','Expected binary output'),expected)]:[field9(tr('Entrada','Input'),source),field9(tr('Inicio','Start'),start),field9(tr('Ancho','Width'),width),field9(tr('Duración','Duration'),span)]))
   width.disabled=button||source.value==='none';start.disabled=source.value==='none'
@@ -167,7 +167,7 @@ function guide9(){
    if(torch(b.t)||switcher(b.t))extra.push(tr('Soporte ','Support ')+dirs()[opp(b.f)])
    if(b.t==='repeater')extra.push(b.n+' rt')
    if(b.t==='comparator')extra.push(b.on?tr('Resta','Subtract'):tr('Compara','Compare'))
-   if(b.t==='lever'||b.t==='copper_bulb')extra.push(b.on?'ON':'OFF')
+   if(b.t==='lever'||bulb(b.t))extra.push(b.on?'ON':'OFF')
    b.slots?.forEach((s,j)=>{if(s)extra.push((j+1)+' · '+itemName(itemId(s))+' × '+units(s))})
    return [i+1,...b.p.map((v,i)=>v-base[i]+Math.trunc(+origin[i].value)),label(b.t),extra.join(' / ')]
   })]

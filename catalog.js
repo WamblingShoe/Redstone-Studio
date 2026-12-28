@@ -25,13 +25,14 @@ function blockMode10(t){
 function pick10(t){
  if(!available(world.version,t))return
  choose(t==='redstone_wall_torch'?'redstone_torch':t)
+ if(hint11(t))notice(hint11(t))
  if(modelOnly(t))notice(label(t)+tr(' · Maqueta sin mecánica propia',' · Model without dedicated mechanics'))
  if(t==='redstone_wall_torch')notice(tr('Pulsa una cara lateral','Click a side face'))
 }
 function palette10(){
  const v=world.version,p=profiles.get(v),q=query10($('search9').value)
  const order=['use','erase',...coreKinds.slice(6),...coreKinds.slice(0,6)]
- if(q)order.push(...registry.ids.filter(modelOnly))
+ if(q)order.push(...registry.ids.filter(extraKind))
  const matches=order.filter(t=>available(v,t)&&matches10(t,q))
  const palette=$('palette')
  palette.replaceChildren()
@@ -74,7 +75,7 @@ function catalog10(start=world.version,query=''){
    }))
   }
   const q=query10(search.value),s=scope.value
-  const list=registry.ids.filter(t=>(s==='drop'?current.has(t)&&!p.blocks.has(t):p.blocks.has(t)&&(s==='all'||s==='add'&&!current.has(t)||s==='tech'&&generated.includes(t)||s==='core'&&coreKinds.includes(t)||s==='model'&&modelOnly(t)))&&matches10(t,q))
+  const list=registry.ids.filter(t=>(s==='drop'?current.has(t)&&!p.blocks.has(t):p.blocks.has(t)&&(s==='all'||s==='add'&&!current.has(t)||s==='tech'&&generated.includes(t)||s==='core'&&(coreKinds.includes(t)||operated(t))||s==='model'&&modelOnly(t)))&&matches10(t,q))
   stats.textContent=list.length+tr(' resultados',' results')
   const count=24,total=Math.max(1,Math.ceil(list.length/count));page=Math.min(page,total-1)
   for(const t of list.slice(page*count,page*count+count)){

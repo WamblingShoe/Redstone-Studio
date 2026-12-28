@@ -7,9 +7,27 @@ const key=p=>p[0]+16+32*(p[2]+16)+1024*(p[1]+1)
 const valid=p=>Array.isArray(p)&&p.length===3&&p.every(Number.isInteger)&&Math.abs(p[0]+.5)<16&&Math.abs(p[2]+.5)<16&&p[1]>=0&&p[1]<24
 const solid=['snow_bricks','sulfur','cinnabar','stone','white_wool','red_wool','cyan_wool','obsidian','redstone_lamp','target','barrel','slime_block']
 const torch=t=>t==='redstone_torch',piston=t=>t==='piston'||t==='sticky_piston',diode=t=>t==='repeater'||t==='comparator'
-const wire=t=>t==='redstone_wire',glue=t=>t==='slime_block'||t==='honey_block',switcher=t=>t==='lever'||t==='stone_button'
-const thin=t=>wire(t)||diode(t)||switcher(t)||torch(t)
-const full=t=>bulk.has(t)||['copper_bulb','glass','honey_block','redstone_block','observer','piston','sticky_piston'].includes(t)
+// Behaviours are shared across materials. Keys stay independent from save indexes.
+const button=t=>t?.endsWith('_button'),plate=t=>t?.endsWith('_pressure_plate')
+const buttonTime=t=>t==='stone_button'||t==='polished_blackstone_button'?20:30
+const bulb=t=>t?.endsWith('copper_bulb')
+const brightness=t=>t.includes('oxidized')?4:t.includes('weathered')?8:t.includes('exposed')?12:15
+const hatch=t=>t?.endsWith('_trapdoor')||t?.endsWith('_fence_gate')
+const chest=t=>['chest','trapped_chest','ender_chest'].includes(t)
+const boxStore=t=>t?.endsWith('shulker_box')
+const dispenser=t=>t==='dropper'||t==='dispenser'
+const falling=t=>['sand','red_sand','gravel','dragon_egg','anvil','chipped_anvil','damaged_anvil'].includes(t)||t?.endsWith('_concrete_powder')
+const stairs=t=>t?.endsWith('_stairs')
+const gauge=t=>t==='cake'?6:t==='composter'?8:t==='water_cauldron'||t==='powder_snow_cauldron'?3:t==='daylight_detector'||t==='light_weighted_pressure_plate'||t==='heavy_weighted_pressure_plate'?15:t==='note_block'?24:0
+const defaultN=t=>container(t)||gauge(t)?0:t==='target'?15:1
+const maxN=t=>gauge(t)||15
+const operated=t=>button(t)||plate(t)||bulb(t)||hatch(t)||container(t)||gauge(t)||stairs(t)||falling(t)||t==='lava_cauldron'||t==='cauldron'
+const interactive=t=>switcher(t)||wire(t)||diode(t)||t==='target'||plate(t)||hatch(t)&&t!=='iron_trapdoor'||gauge(t)||t==='trapped_chest'
+const fixed=t=>container(t)||['obsidian','crying_obsidian','bedrock','reinforced_deepslate','end_portal_frame','end_portal','nether_portal','spawner','trial_spawner','vault','barrier','structure_block','jigsaw','command_block','repeating_command_block','chain_command_block','end_gateway','ender_chest','enchanting_table','beacon','furnace','blast_furnace','smoker','brewing_stand','crafter','lectern','jukebox','decorated_pot'].includes(t)
+const source11=t=>plate(t)||t==='daylight_detector'||t==='trapped_chest'
+const wire=t=>t==='redstone_wire',glue=t=>t==='slime_block'||t==='honey_block',switcher=t=>t==='lever'||button(t)
+const thin=t=>plate(t)||wire(t)||diode(t)||switcher(t)||torch(t)
+const full=t=>bulk.has(t)||bulb(t)||boxStore(t)||t?.endsWith('_stained_glass')||['copper_bulb','glass','honey_block','redstone_block','observer','piston','sticky_piston'].includes(t)
 const kinds=['stone','glass','white_wool','red_wool','cyan_wool','obsidian','redstone_wire','redstone_torch','lever','stone_button','redstone_block','repeater','comparator','observer','redstone_lamp','piston','sticky_piston','slime_block','honey_block','target','barrel','hopper','copper_bulb','sulfur','cinnabar','snow_bricks']
 const registry=typeof RegistryData==='undefined'?require('./registry'):RegistryData
 const coreKinds=kinds.slice()
@@ -18,11 +36,12 @@ const releases=new Map([...profiles].map(([id,p])=>[id,p.dv]))
 const latest=registry.profiles.find(r=>!r[1])[0]
 const available=(v,t)=>!!profiles.get(v)&&(t==='use'||t==='erase'||profiles.get(v).blocks.has(t))
 const generated=['air','cave_air','void_air','piston_head','moving_piston','redstone_wall_torch']
-const modelOnly=t=>!coreKinds.includes(t)&&!generated.includes(t)&&registryNames.has(t)
+const modelOnly=t=>extraKind(t)&&!operated(t)
+const extraKind=t=>!coreKinds.includes(t)&&!generated.includes(t)&&registryNames.has(t)
 const registryNames=new Set(registry.ids)
 const bulk=new Set(solid)
 for(const t of registry.ids){
- if(!modelOnly(t))continue
+ if(!extraKind(t))continue
  kinds.push(t)
  if(/(_wool|_concrete|_terracotta|_planks|_log|_wood|_bricks|_ore|_stone|_hyphae|_stem|_sandstone|_basalt|_coral_block|_tiles)$/.test(t)&&!/(mushroom|pumpkin|melon)_stem/.test(t)||/^(cobblestone|mossy_cobblestone|dirt|grass_block|gravel|sand|bedrock|diorite|andesite|granite|clay|netherrack|deepslate|bricks|sandstone|end_stone|blackstone|tuff|calcite|quartz_block|iron_block|gold_block|diamond_block|netherite_block|emerald_block|lapis_block|coal_block|copper_block|snow_block|crafting_table|polished_andesite|polished_granite|polished_diorite)$/.test(t))bulk.add(t)
 }
@@ -33,8 +52,9 @@ const sampleNeeds=[
  'barrel hopper lever comparator redstone_wire redstone_lamp','stone_button copper_bulb comparator redstone_wire redstone_lamp',
  'hopper barrel stone lever comparator glass white_wool repeater redstone_torch redstone_wire','stone lever redstone_torch redstone_wire redstone_lamp','hopper comparator redstone_wire redstone_lamp']
 const canSample=(i,v)=>sampleNeeds[i]!==undefined&&sampleNeeds[i].split(' ').every(t=>!t||available(v,t))
-const container=t=>t==='barrel'||t==='hopper'
-const capacity=t=>t==='hopper'?320:1728
+for(const t of ['dispenser','dropper','note_block'])bulk.add(t)
+const container=t=>t==='barrel'||t==='hopper'||t==='chest'||t==='trapped_chest'||boxStore(t)||dispenser(t)
+const capacity=t=>t==='hopper'?320:dispenser(t)?576:1728
 // Stable inventory codes. Zero is empty. The identifier stride stays at 64 for v8 saves.
 const items=['stone','iron_ingot','gold_ingot','diamond','redstone','cobblestone','stick','dirt','copper_ingot','emerald','coal','quartz','paper','bone','rotten_flesh','gunpowder','ender_pearl','snowball','bucket','minecart','water_bucket','honey_bottle','gold_nugget','iron_nugget','string','arrow','glass_bottle','blaze_rod']
 const limitOf=id=>[19,20].includes(id)?1:[16,17,18,21].includes(id)?16:64
@@ -53,9 +73,10 @@ function inventory(b,slots){
 }
 const fullness=b=>b.slots?b.slots.reduce((sum,s)=>sum+units(s)*64/limitOf(itemId(s)),0):b.count
 const level=b=>b.count?1+Math.floor(14*fullness(b)/capacity(b.t)):0
-const analog=b=>container(b?.t)?level(b):b?.t==='copper_bulb'?+b.on*15:null
+const analog=b=>container(b?.t)?level(b):bulb(b?.t)?+b.on*15:b?.t==='cake'?14-2*b.n:b?.t==='composter'?b.n:b?.t==='lava_cauldron'?3:b?.t==='cauldron'?0:['water_cauldron','powder_snow_cauldron'].includes(b?.t)?b.n:null
 const names=['east','south','west','north','up','down']
-function fresh(p,t,d=0,f=4,n=1,on=false){
+function fresh(p,t,d=0,f=4,n=defaultN(t),on=false){
+ if((plate(t)||t==='water_cauldron'||t==='powder_snow_cauldron')&&!n)n=1
  const b={p,t,d,f,n,...(container(t)?{count:n?Math.max(1,Math.ceil((n-1)*capacity(t)/14)):0,ready:0}:{}),on:!!on,power:torch(t)||t==='redstone_block'?15:0,strong:0,weak:0,mask:0,due:0,lit:false,locked:false,seen:null,off:[],burn:0,busy:0,extended:false,blocked:false}
  if(container(t))inventory(b,stoneSlots(t,b.count))
  return b
@@ -71,7 +92,7 @@ class World{
   return valid(p)?this.cells.get(key(p)):undefined
  }
  near(b,d){return this.get(vec(b.p,d))}
- put(p,t,d=0,f=4,n=1,on=false){
+ put(p,t,d=0,f=4,n=defaultN(t),on=false){
   if(!valid(p)||this.get(p)||!kinds.includes(t)||!available(this.version,t)||t==="hopper"&&d===4)return false
   let b=fresh([...p],t,d,f,n,on)
   this.cells.set(key(p),b)
@@ -96,7 +117,12 @@ class World{
   if(!b)return
   if(b.t==='lever'||b.t==='comparator'||wire(b.t))b.on=!b.on
   if(b.t==='repeater')b.n=b.n%4+1
-  if(b.t==='stone_button'&&!b.on){b.on=true;this.schedule(b,20)}
+  if(button(b.t)&&!b.on){b.on=true;this.schedule(b,buttonTime(b.t))}
+  if(plate(b.t)||b.t==='trapped_chest'||hatch(b.t)&&b.t!=='iron_trapdoor')b.on=!b.on
+  if(b.t==='daylight_detector')b.on=!b.on
+  if(b.t==='cake'){if(b.n===6)this.remove(b.p);else b.n++}
+  if(b.t==='composter'||b.t==='note_block')b.n=(b.n+1)%(gauge(b.t)+1)
+  if(['water_cauldron','powder_snow_cauldron'].includes(b.t))b.n=b.n%3+1
   if(b.t==='target'){b.power=b.n;this.schedule(b,20)}
   this.settle()
  }
@@ -104,7 +130,7 @@ class World{
   let mask=0,edges=[],up=0
   for(let d of SIDES){
    const a=this.near(b,d),t=a?.t
-   if(wire(t)||switcher(t)||torch(t)||t==='target'||t==='redstone_block'||diode(t)&&d%2===a.d%2||t==='observer'&&a.d===opp(d))mask|=1<<d
+   if(wire(t)||switcher(t)||source11(t)||torch(t)||t==='target'||t==='redstone_block'||diode(t)&&d%2===a.d%2||t==='observer'&&a.d===opp(d))mask|=1<<d
    if(wire(t))edges.push(a)
    else if(full(t)&&!bulk.has(this.near(b,4)?.t)&&wire(this.near(a,4)?.t)){
     mask|=1<<d;up|=1<<d;edges.push(this.near(a,4))
@@ -126,7 +152,7 @@ class World{
   const t=b.t
   if(wire(t))return !skipWire&&(d===5||d<4&&(b.mask&(1<<d)))?b.power:0
   if(torch(t))return d!==opp(b.f)?b.power:0
-  if(switcher(t)||t==='target'||t==='redstone_block')return b.power
+  if(switcher(t)||source11(t)||t==='target'||t==='redstone_block')return b.power
   if(diode(t)||t==='observer')return d===b.d?b.power:0
   return 0
  }
@@ -172,12 +198,15 @@ class World{
   for(const a of this.base.values())a.strong=a.weak=0
   for(const b of this.cells.values()){
    b.strong=b.weak=0
+   if(plate(b.t))b.power=b.on?(gauge(b.t)?b.n:15):0
+   if(b.t==='trapped_chest')b.power=+b.on
+   if(b.t==='daylight_detector')b.power=b.on?15-b.n:b.n
    if(switcher(b.t))b.power=b.on?15:0
    if(wire(b.t)){b.power=0;dust.push(b)}
   }
   for(const b of this.cells.values()){
    if(!b.power)continue
-   const d=switcher(b.t)?opp(b.f):torch(b.t)?4:diode(b.t)||b.t==='observer'?b.d:-1
+   const d=plate(b.t)||b.t==='trapped_chest'?5:switcher(b.t)?opp(b.f):torch(b.t)?4:diode(b.t)||b.t==='observer'?b.d:-1
    if(d<0)continue
    const a=this.near(b,d)
    if(a&&bulk.has(a.t))a.strong=Math.max(a.strong,b.power)
@@ -197,7 +226,14 @@ class World{
   }
   for(let b of this.cells.values()){
    if(b.t==='hopper')b.locked=!!this.max(b)
-   if(b.t==='copper_bulb'){
+   if(hatch(b.t)||dispenser(b.t)||b.t==='note_block'){
+    const high=!!(this.max(b)||b.strong||b.weak||(dispenser(b.t)&&this.max({p:vec(b.p,4)})))
+    if(hatch(b.t)&&high!==!!b.high)b.on=high
+    if(high&&!b.high&&dispenser(b.t)&&!b.due)this.schedule(b,4)
+    if(high&&!b.high&&b.t==='note_block'&&!this.near(b,4))b.played=this.tick
+    b.high=high
+   }
+   if(bulb(b.t)){
     const high=!!this.max(b)
     if(high&&!b.high)b.on=!b.on
     b.high=high
@@ -240,14 +276,14 @@ class World{
   if(!first)return true
   const group=new Set([first]),broken=new Set()
   for(let b of group){
-   if(b===base||b.busy>this.tick||b.extended||b.t==='piston_head'||b.t==='obsidian'||container(b.t)||!valid(b.p))return false
+   if(b===base||b.busy>this.tick||b.extended||b.t==='piston_head'||fixed(b.t)||!valid(b.p))return false
    if(thin(b.t)){if(pull&&b===first)return false;broken.add(b);continue}
    if(!valid(vec(b.p,d)))return false
    const dest=this.near(b,d)
    if(dest)group.add(dest)
    if(glue(b.t))for(let k of ALL){
     const a=this.near(b,k)
-    if(a&&a!==base&&valid(a.p)&&!thin(a.t)&&a.t!=='obsidian'&&!container(a.t)&&(!glue(a.t)||a.t===b.t))group.add(a)
+    if(a&&a!==base&&valid(a.p)&&!thin(a.t)&&!fixed(a.t)&&a.t!=='glazed_terracotta'&&!a.t.endsWith('_glazed_terracotta')&&(!glue(a.t)||a.t===b.t))group.add(a)
    }
   }
   if(group.size-broken.size>12)return false
@@ -276,8 +312,7 @@ class World{
   }
   b.busy=this.tick+2
  }
- transfer(){
-  const move=(a,b)=>{
+ moveItem(a,b){
    if(!container(a?.t)||!container(b?.t)||!a.count||b.count>=capacity(b.t))return false
    for(let i=0;i<a.slots.length;i++){
     const s=a.slots[i]
@@ -291,7 +326,9 @@ class World{
     return true
    }
    return false
-  }
+ }
+ transfer(){
+  const move=(a,b)=>this.moveItem(a,b)
   for(const h of this.cells.values()){
    if(h.t!=='hopper')continue
    h.checked=this.tick
@@ -309,7 +346,9 @@ class World{
   for(const b of due){
    if(!b.due||b.due>this.tick)continue
    b.due=0
-   if(b.t==='stone_button')b.on=false
+   if(button(b.t))b.on=false
+   if(b.t==='dropper')b.sent=this.moveItem(b,this.near(b,b.d))
+   if(dispenser(b.t))b.fired=this.tick
    if(b.t==='redstone_lamp')b.lit=false
    if(b.t==='target')b.power=0
    if(b.t==='observer'){b.power=b.power?0:15;if(b.power)this.schedule(b,2)}
@@ -327,35 +366,44 @@ class World{
   this.settle()
   const events=[...this.cells.values()].filter(b=>b.event&&piston(b.t)).sort((a,b)=>a.event-b.event)
   for(const b of events)if(this.get(b.p)===b)this.actuate(b)
+  const loose=[...this.cells.values()].filter(b=>falling(b.t)&&b.p[1]>0&&b.busy<=this.tick).sort((a,b)=>a.p[1]-b.p[1])
+  for(const b of loose){
+   if(this.near(b,5)){b.fallAt=0;continue}
+   if(!b.fallAt)b.fallAt=this.tick+1
+   if(this.tick<b.fallAt)continue
+   this.cells.delete(key(b.p));b.p=vec(b.p,5);this.cells.set(key(b.p),b)
+   b.slide={start:this.tick,d:5};b.busy=this.tick+2
+  }
   this.prune();this.settle();this.transfer();this.settle()
  }
  signal(b){
   if(!b)return 0
   if(piston(b.t))return b.extended?15:0
   if(b.t==='redstone_lamp')return b.lit?15:0
+  if(hatch(b.t))return b.on?15:0
   if(analog(b)!==null)return analog(b)
   return Math.max(b.strong,b.weak,b.power)
  }
  encode(){
-  return JSON.stringify({format:'rs-java-1',version:this.version,waiting:[...this.cells.values()].filter(b=>b.waiting).map(b=>key(b.p)),blocks:[...this.cells.values()].filter(b=>b.t!=='piston_head').map(b=>[...b.p,modelOnly(b.t)?b.t:coreKinds.indexOf(b.t),b.d,b.f,container(b.t)?level(b):b.n,+b.on,+b.extended,...(container(b.t)?[b.count,Math.max(0,b.ready-this.tick),...b.slots]:b.t==='copper_bulb'?[+!!b.high]:[])])})
+  return JSON.stringify({format:'rs-java-1',version:this.version,waiting:[...this.cells.values()].filter(b=>b.waiting).map(b=>key(b.p)),blocks:[...this.cells.values()].filter(b=>b.t!=='piston_head').map(b=>[...b.p,extraKind(b.t)?b.t:coreKinds.indexOf(b.t),b.d,b.f,container(b.t)?level(b):b.n,+b.on,+b.extended,...(container(b.t)?[b.count,Math.max(0,b.ready-this.tick),...b.slots]:bulb(b.t)?[+!!b.high]:[])])})
  }
  static decode(raw){
   const obj=JSON.parse(raw),w=new World(obj?.version??'1.20.1')
   if(obj?.format!=='rs-java-1'||!Array.isArray(obj.blocks)||obj.blocks.length>24576)throw Error('format')
   for(let row of obj.blocks){
-   if(!Array.isArray(row)||![9,10,11,16,38].includes(row.length)||!row.every((v,i)=>Number.isInteger(v)||i===3&&typeof v==='string'&&modelOnly(v)))throw Error('cell')
+   if(!Array.isArray(row)||![9,10,11,16,20,38].includes(row.length)||!row.every((v,i)=>Number.isInteger(v)||i===3&&typeof v==='string'&&extraKind(v)))throw Error('cell')
    const [x,y,z,i,d,f,n,on,ext]=row,t=typeof i==='string'?i:coreKinds[i]
-   if(!t||d<0||d>(diode(t)?3:5)||f<0||f>5||(!switcher(t)&&!torch(t)&&f!==4)||n<0||n>15||t==='repeater'&&(n<1||n>4)||![0,1].includes(on)||![0,1].includes(ext)||ext&&!piston(t))throw Error('state')
-   const b=w.put([x,y,z],t,d,f,n,on)
+   if(!t||d<0||d>(diode(t)?3:5)||f<0||f>5||(!switcher(t)&&!torch(t)&&f!==4)||n<0||n>maxN(t)||t==='repeater'&&(n<1||n>4)||![0,1].includes(on)||![0,1].includes(ext)||ext&&!piston(t))throw Error('state')
+   const b=w.put([x,y,z],t,d,f,row.length===9&&extraKind(t)&&container(t)?0:n,on)
    if(!b)throw Error('position')
    if(row.length>=11&&container(t)){
     if(row[9]<0||row[9]>capacity(t)||row[10]<0||row[10]>8)throw Error('inventory')
     inventory(b,row.length===11?stoneSlots(t,row[9]):row.slice(11))
     if(b.count!==row[9])throw Error('inventory count')
     b.ready=row[10]
-   }else if(row.length===10&&t==='copper_bulb'&&[0,1].includes(row[9]))b.high=!!row[9]
+   }else if(row.length===10&&bulb(t)&&[0,1].includes(row[9]))b.high=!!row[9]
    else if(row.length!==9)throw Error('state')
-   if(b.t==='stone_button'&&on)b.due=20
+   if(button(b.t)&&on)b.due=buttonTime(b.t)
    if(ext){
     const q=vec(b.p,d)
     if(!valid(q)||w.get(q))throw Error('head')
@@ -458,4 +506,4 @@ function sample(id,version=latest){
  }
  w.settle();return w
 }
-if(typeof module!=='undefined')module.exports={profiles,canSample,modelOnly,generated,coreKinds,limitOf,fullness,stack,itemId,items,units,inventory,latest,releases,available,capacity,level,World,sample,key,vec,DIR,kinds,names,opp,thin,piston,diode,wire,torch,switcher,valid,solid}
+if(typeof module!=='undefined')module.exports={extraKind,operated,buttonTime,brightness,analog,profiles,canSample,modelOnly,generated,coreKinds,limitOf,fullness,stack,itemId,items,units,inventory,latest,releases,available,capacity,level,World,sample,key,vec,DIR,kinds,names,opp,thin,piston,diode,wire,torch,switcher,valid,solid}

@@ -43,7 +43,7 @@ function testPulse(source,input,outputs,start,width,duration){
   if(input){
    const b=w.get(input)
    if(b?.t==='lever'&&(t===0||t===start||t===start+width)){b.on=t===start;w.settle()}
-   if(b?.t==='stone_button'&&t===start)w.use(b)
+   if(button(b?.t)&&t===start)w.use(b)
   }
   rows.push([t,...[...(input?[input]:[]),...outputs].map(p=>w.signal(w.get(p)))])
  }
@@ -104,7 +104,7 @@ function batch(source,a,b,action,t,from,dir,copies,gap){
     if(container(old.t)||piston(old.t)||old.t==='piston_head')throw Error('protected')
     w.remove(p)
    }else if(old||action==='shell'&&[x,y,z].every((v,i)=>v>0&&v<size[i]-1))continue
-   if(!w.put(p,t,0,4,t==='target'?15:1))throw Error('type')
+   if(!w.put(p,t,0,4,defaultN(t)))throw Error('type')
    changed++
   }
  }
