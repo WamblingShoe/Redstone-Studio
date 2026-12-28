@@ -83,3 +83,9 @@ header select{border-radius:9px;color:#dcf7ff;background:#182535}
 
 #period{display:block;font-size:11px;color:#95e6ff;margin-bottom:6px}#channels button{white-space:pre}#meter #channels button{font-size:11px}
 @media(max-width:780px){#period{display:none}}
+#selection{bottom:13px}
+#size{padding:0 6px;color:#92e7ff}
+.choosing #hint{display:none}
+@media(max-width:820px){.choosing #layers{display:none}}
+@media(min-width:781px) and (max-width:1020px){.floating.right{top:60px;right:auto;left:13px}}
+@media(min-width:561px) and (max-width:625px){.floating.right{top:53px;right:auto;left:6px}}

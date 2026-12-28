@@ -113,7 +113,7 @@ function drawPart(b,ghost=false){
  if(p)glow(...P(0,0,.1),S*.96,t==='lamp'?'#ffbf5866':'#ff163749')
  if(conductor(b)){
   D.forEach(([a,k],i)=>{
-   const other=board.near(b,i)
+   const other=ghost?clip.parts.find(q=>q.x+anchor[0]===x+a&&q.y+anchor[1]===y+k):board.near(b,i)
    if(!other||['slime','block','honey','head'].includes(other.t))return
    if(directed(other.t)&&other.t!=='compare'&&other.d%2!==i%2)return
    const end=P(a*(conductor(other)?.52:.69),k*(conductor(other)?.52:.69),.04)
@@ -313,6 +313,10 @@ function editorUI(){
  $('mirror').hidden=$('stamp').hidden=mode!=='paste'
  $('stamp').disabled=!anchor||!clip||!canStamp(board,clip,anchor)
  $('cancel').hidden=mode==='edit'
+ $('stage').classList.toggle('choosing',mode==='select'||mode==='paste')
+ const size=rect?[Math.abs(rect[0][0]-rect[1][0])+1,Math.abs(rect[0][1]-rect[1][1])+1]:mode==='paste'&&clip?[clip.w,clip.h]:null
+ $('size').hidden=!size
+ $('size').textContent=size?size.join(' × '):''
  $('level').textContent=stacked?tr('All layers','Todas'):tr('Layer ','Capa ')+layer
  $('hint').textContent=mode==='paste'?tr('Tap to preview · R rotates','Toca para previsualizar · R gira'):mode==='select'?tr('Drag a rectangle','Arrastra un rectángulo'):mode==='orbit'?tr('Drag to orbit · Shift to pan','Arrastra para girar · Mayús para mover'):stacked?tr('Drag to orbit · Click to inspect','Arrastra para girar · Clic para inspeccionar'):tool?names()[tool]:tr('Click to interact · Drag to orbit','Clic para usar · Arrastra para girar')
  $('stage').classList.toggle('moving',mode==='orbit'||stacked)
@@ -425,7 +429,7 @@ canvas.onpointermove=e=>{
   else if(drag.orbit){
    if(Math.hypot(dx,dy)>4)drag.moved=true
    if(drag.moved){yaw=drag.theta+dx*.009;pitch=clamp(drag.phi+dy*.006,.22,Math.PI/2);hover=null}
-  }else if(drag.select){if(cell&&rect)rect[1]=cell}
+  }else if(drag.select){if(cell&&rect){rect[1]=cell;$('size').textContent=(Math.abs(rect[0][0]-cell[0])+1)+' × '+(Math.abs(rect[0][1]-cell[1])+1)}}
   else if(drag.preview){anchor=cell;editorUI()}
   else if(drag.erase||tool===1)paint(hover)
  }
@@ -434,6 +438,10 @@ canvas.onpointermove=e=>{
 canvas.onpointerleave=()=>{hover=null;draw()}
 canvas.onpointerup=e=>{
  if(drag?.id!==e.pointerId)return
+ const end=pick(e,false)
+ if(drag.select&&rect&&end)rect[1]=end
+ if(drag.preview&&end)anchor=end
+ if(drag.last&&end&&(drag.erase||tool===1))paint(end)
  const {cell,orbit,moved}=drag;drag=null
  if(cell&&orbit&&!moved&&mode==='edit'){
   selected=cell;layer=cell[2];signals=[];if(!stacked)change(current())
