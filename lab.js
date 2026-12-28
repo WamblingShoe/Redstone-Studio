@@ -1,0 +1,115 @@
+'use strict'
+// Lab experiments use independent snapshots, including scheduled events and cooldowns.
+function forkWorld(source){
+ const w=new World(source.version)
+ w.cells=structuredClone(source.cells);w.tick=source.tick;w.serial=source.serial
+ w.settle()
+ return w
+}
+function analyzeTrace(values){
+ const rise=[],fall=[],widths=[]
+ let start=-1
+ for(let i=1;i<values.length;i++){
+  if(!values[i-1]&&values[i]){rise.push(i);start=i}
+  if(values[i-1]&&!values[i]){fall.push(i);if(start>=0)widths.push(i-start);start=-1}
+ }
+ const gaps=rise.slice(1).map((t,i)=>t-rise[i])
+ return {rise,fall,widths,period:gaps.length>=2&&gaps.every(n=>n===gaps[0])?gaps[0]:null,
+  high:values.filter(Boolean).length,min:Math.min(...values),max:Math.max(...values)}
+}
+function testLogic(source,inputs,outputs,delay){
+ if(!inputs.length||inputs.length>5||!outputs.length||delay<1||delay>100)throw Error('inputs')
+ const result=[]
+ for(let i=0;i<2**inputs.length;i++){
+  const w=forkWorld(source),bits=inputs.map((p,j)=>i>>(inputs.length-j-1)&1)
+  inputs.forEach((p,j)=>{w.get(p).on=!!bits[j]})
+  w.settle()
+  const signals=()=>outputs.map(p=>w.signal(w.get(p)))
+  let values=signals(),last=0
+  for(let t=1;t<=delay;t++){
+   w.step()
+   const now=signals()
+   if(now.some((n,k)=>n!==values[k]))last=t
+   values=now
+  }
+  result.push({bits,values,last})
+ }
+ return result
+}
+function testPulse(source,input,outputs,start,width,duration){
+ const w=forkWorld(source),rows=[]
+ for(let t=0;t<=duration;t++){
+  if(t>0)w.step()
+  if(input){
+   const b=w.get(input)
+   if(b?.t==='lever'&&(t===0||t===start||t===start+width)){b.on=t===start;w.settle()}
+   if(b?.t==='stone_button'&&t===start)w.use(b)
+  }
+  rows.push([t,...[...(input?[input]:[]),...outputs].map(p=>w.signal(w.get(p)))])
+ }
+ return rows
+}
+function bill(w){
+ const parts=new Map(),goods=items.map(()=>0)
+ for(const b of w.cells.values()){
+  if(b.t!=='piston_head')parts.set(b.t,(parts.get(b.t)||0)+1)
+  for(const s of b.slots||[])if(s)goods[itemId(s)]+=units(s)
+ }
+ return [...[...parts].map(([t,n])=>[t,n,64,'block']),...goods.flatMap((n,i)=>n?[[items[i],n,limitOf(i),'item']]:[])]
+}
+function reviewWorld(w){
+ const issues=[]
+ for(const b of w.cells.values()){
+  const report=(id)=>issues.push([id,b])
+  if(b.blocked)report('blocked')
+  if(b.waiting)report('waiting')
+  if(b.burn>w.tick)report('burn')
+  if(b.busy>w.tick)report('moving')
+  if(b.t==='hopper'){
+   const dest=w.near(b,b.d)
+   if(!container(dest?.t))report('outlet')
+   else if(fullness(dest)===capacity(dest.t))report('full')
+   if(b.locked)report('locked')
+  }
+  if(diode(b.t)&&!w.near(b,opp(b.d)))report('rear')
+  if(b.t==='repeater'&&b.locked)report('side')
+  if(b.t==='observer'&&!w.near(b,opp(b.d)))report('air')
+  if(wire(b.t)&&b.power===1)report('weak')
+  if(wire(b.t)&&!b.power&&SIDES.some(d=>{const a=w.near(b,d);return wire(a?.t)&&a.power===1}))report('end')
+ }
+ return issues
+}
+function atBox(p,a,b){return p.every((v,i)=>v>=Math.min(a[i],b[i])&&v<=Math.max(a[i],b[i]))}
+function batch(source,a,b,action,t,from,dir,copies,gap){
+ if(!valid(a)||!valid(b))throw Error('bounds')
+ const w=forkWorld(source),chosen=[...w.cells.values()].filter(x=>atBox(x.p,a,b))
+ const lo=a.map((n,i)=>Math.min(n,b[i])),size=a.map((n,i)=>Math.abs(n-b[i])+1)
+ let changed=0
+ if(action==='repeat'){
+  if(!chosen.length||!Number.isInteger(copies)||copies<1||copies>31||!Number.isInteger(gap)||gap<0||gap>31||!ALL.includes(dir))throw Error('bounds')
+  const step=size[DIR[dir].findIndex(Boolean)]+gap
+  for(let i=1;i<=copies;i++)for(const block of chosen){
+   if(block.t==='piston_head'||block.extended||block.busy>w.tick)throw Error('piston')
+   const p=vec(block.p,dir,i*step)
+   if(!valid(p)||w.get(p))throw Error('collision')
+   const c=structuredClone(block);c.p=p;delete c.neighbors;c.seen=null;c.event=0
+   w.cells.set(key(p),c);changed++
+  }
+ }else{
+  if(!available(w.version,t)||!kinds.includes(t)||!(full(t)&&!orientable(t)||wire(t)))throw Error('type')
+  for(let x=0;x<size[0];x++)for(let y=0;y<size[1];y++)for(let z=0;z<size[2];z++){
+   const p=[x,y,z].map((v,i)=>v+lo[i]),old=w.get(p)
+   if(action==='replace'){
+    if(!old||old.t!==from||old.t===t)continue
+    if(container(old.t)||piston(old.t)||old.t==='piston_head')throw Error('protected')
+    w.remove(p)
+   }else if(old||action==='shell'&&[x,y,z].every((v,i)=>v>0&&v<size[i]-1))continue
+   if(!w.put(p,t,0,4,t==='target'?15:1))throw Error('type')
+   changed++
+  }
+ }
+ if(!changed)throw Error('empty')
+ for(const c of w.cells.values())if(!w.supported(c))throw Error('support')
+ w.settle()
+ return {w,changed}
+}

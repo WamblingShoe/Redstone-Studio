@@ -1,5 +1,6 @@
 'use strict'
 const $=id=>document.getElementById(id)
+let picking=false
 let es=navigator.language.startsWith('es'),world,tool='use',selected=null,direction=0,playing=true,dirty=true,active=0
 let frames=[],index=0,undo=[],redo=[],watch=null,pins=[],drag=null,mode='',boxA,boxB,clip=null,anchor=null
 const SLOT='rs.java.1',PROJECTS='rs.java.projects',colors=['#85dfca','#ffc27b','#bfa1ff']
@@ -81,6 +82,7 @@ function language(){
   else{let m=document.createElement('strong');m.textContent=t==='use'?'↖':'×';btn.append(m)}
   btn.append(s);$('palette').append(btn)
  }
+ if(typeof search9==='function')search9()
  $('notes').textContent=tr('Modelo experimental. El suelo es de piedra. El corte solo oculta bloques. Consulta ? para ver límites y controles.','Experimental model. Stone floor. Cutaway only hides blocks. Open ? for controls and limits.')
  refresh()
 }
@@ -104,7 +106,10 @@ function record(){
  if(frames.length>Math.min(129,Math.max(3,Math.floor(95000/Math.max(1,world.cells.size))))){frames.shift();index--}
 }
 function save(){
- storeLocal(SLOT,world.encode());active=7
+ const previous=readLocal(SLOT),saved=storeLocal(SLOT,world.encode())
+ if(saved&&typeof saveVersion==='function')saveVersion(previous)
+ $('save9').textContent=saved?tr('✓ Guardado','✓ Saved'):tr('Sin guardar','Unsaved')
+ active=7
  if(location.hash||location.search)try{history.replaceState(null,'',location.pathname)}catch{}
 }
 function commit(){
@@ -204,6 +209,7 @@ function refresh(){
  $('clipbar').hidden=!mode
  for(let id of ['copy','cut']){$(id).hidden=mode!=='select';$(id).disabled=!boxB}
  for(let id of ['turn','mirror','place'])$(id).hidden=mode!=='paste'
+ $('multi9').hidden=mode!=='select'||!boxB
  $('dims').textContent=mode==='paste'?clip.size.join('×'):boxB?boxA.map((v,i)=>Math.abs(v-boxB[i])+1).join('×'):tr('2 esquinas','2 corners')
  $('place').disabled=!anchor||!trial()
  $('tip').textContent=mode==='select'?tr('Pulsa dos esquinas opuestas del volumen','Pick two opposite corners'):mode==='paste'?tr('Elige el destino · R gira','Pick destination · R rotates'):tool==='use'?tr('Arrastra para girar · Mayús para mover · Clic para usar','Drag to orbit · Shift to pan · Click to use'):tr('Clic sobre una cara · R cambia la salida','Click a face · R changes output')
@@ -404,6 +410,11 @@ cv.onpointerup=e=>{
  if(drag?.id!==e.pointerId)return
  const {hit,moved,move,button}=drag;drag=null
  if(move||moved||!hit)return
+ if(picking||e.altKey){
+  picking=false;$('pick9').classList.remove('active')
+  if(hit.b&&kinds.includes(hit.b.t)){choose(hit.b.t);direction=hit.b.d;refresh()}
+  return
+ }
  if(mode==='select'){
   let p=hit.b?hit.p:hit.at
   if(!boxA||boxB){boxA=p;boxB=null}else boxB=p
@@ -567,6 +578,8 @@ $('share').onclick=async()=>{
 window.onkeydown=e=>{
  if($('modal').open||e.target.tagName==='SELECT'||e.target.tagName==='INPUT')return
  const k=e.key.toLowerCase()
+ if(k==='/'&&W>480){e.preventDefault();$('search9').focus();return}
+ if(k==='escape'){picking=false;$('pick9').classList.remove('active')}
  if(e.ctrlKey||e.metaKey){
   const id=k==='z'?(e.shiftKey?'redo':'undo'):k==='y'?'redo':k==='c'&&boxB?'copy':k==='v'&&clip?'paste':null
   if(id){e.preventDefault();$(id).click()}return

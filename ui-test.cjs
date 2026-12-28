@@ -1,9 +1,9 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict')
 const noop=()=>{},ctx=new Proxy({createRadialGradient:()=>({addColorStop:noop})},{get:(o,k)=>o[k]||noop})
-function element(){return {setAttribute:noop,showModal(){this.open=true},close(){this.open=false},getContext:()=>ctx,children:[],dataset:{},style:{},classList:{toggle:noop,remove:noop},getBoundingClientRect:()=>({width:980,height:700,left:0,top:0}),append(...a){this.children.push(...a)},replaceChildren(...a){this.children=a;this.lastChild=a.at(-1)},setPointerCapture:noop,click(){this.onclick?.()},set innerHTML(s){this.children=[]}}}
+function element(){return {value:'',checkValidity:()=>true,setAttribute:noop,showModal(){this.open=true},close(){this.open=false},getContext:()=>ctx,children:[],dataset:{},style:{},classList:{toggle:noop,remove:noop},getBoundingClientRect:()=>({width:980,height:700,left:0,top:0}),append(...a){this.children.push(...a)},replaceChildren(...a){this.children=a;this.lastChild=a.at(-1)},setPointerCapture:noop,click(){this.onclick?.()},set innerHTML(s){this.children=[]}}}
 const els={}
 let env={assert,console,structuredClone,TextEncoder,URLSearchParams,Option:function(){},localStorage:{getItem:()=>null,setItem:noop},navigator:{language:'es'},document:{documentElement:{},getElementById:id=>els[id]??=element(),createElement:element},window:{},location:{hash:'',search:''},devicePixelRatio:1,requestAnimationFrame:noop,clearTimeout:noop,setTimeout:noop}
-vm.runInNewContext(['sim.js','nbt.js','voxel.js','workbench.js'].map(x=>fs.readFileSync(__dirname+'/'+x,'utf8')).join('\n;\n')+`
+vm.runInNewContext(['sim.js','nbt.js','voxel.js','workbench.js','lab.js','tools.js'].map(x=>fs.readFileSync(__dirname+'/'+x,'utf8')).join('\n;\n')+`
 for(let i=0;i<7;i++){
  loadWorld(sample(i),i)
  for(let j=0;j<20;j++)tick()
@@ -65,5 +65,23 @@ tick();scene();assert.equal(visualPosition(moving)[1],1.5)
 tick();scene();assert.equal(visualPosition(moving)[1],2)
 rewind(1);scene();assert.equal(visualPosition(world.get([-2,2,0]))[1],1)
 console.log('PASS: moving blocks, intermediate frame and rewind')
+loadWorld(sample(11),11)
+const baseline=world.encode(),outs=[[4,0,0]]
+const truth=testLogic(world,[[-3,0,-2],[-3,0,2]],outs,20)
+assert.equal(truth.map(r=>r.values[0]).join(), '0,0,0,15')
+assert.equal(world.encode(),baseline)
+assert.equal(testPulse(world,[-3,0,-2],outs,3,4,10).map(r=>r[1]).join(),'0,0,0,15,15,15,15,0,0,0,0')
+assert.equal(analyzeTrace([0,1,1,0,1,1,0,1]).period,3)
+const empty=sample(6)
+const sheet=batch(empty,[0,0,0],[4,0,4],'fill','stone').w
+assert.equal(sheet.cells.size,25);assert.equal(empty.cells.size,0)
+const copies=batch(sheet,[0,0,0],[4,0,4],'repeat','stone','stone',4,2,1).w
+assert.equal(copies.cells.size,75)
+assert.throws(()=>batch(copies,[0,0,0],[4,0,4],'repeat','stone','stone',4,2,1))
+assert.equal(batch(sheet,[0,0,0],[4,0,4],'replace','glass','stone').changed,25)
+assert.equal(batch(empty,[0,0,0],[2,2,2],'shell','stone').changed,26)
+assert.ok(bill(sample(10)).some(r=>r[0]==='iron_ingot'&&r[1]===54))
+assert.ok(reviewWorld(sample(8)).some(r=>r[0]==='locked'))
+console.log('PASS: isolated truth table, pulse, timing, bulk operations, bill and review')
 console.log('PASS: camera, placement on top and side faces, power through support, rollback, volume copy')
 `,env)
