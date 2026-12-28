@@ -1,0 +1,300 @@
+'use strict'
+// Redstone Studio. +X east, +Y up, +Z south. One step = one game tick.
+const DIR=[[1,0,0],[0,0,1],[-1,0,0],[0,0,-1],[0,1,0],[0,-1,0]]
+const SIDES=[0,1,2,3],ALL=[0,1,2,3,4,5],opp=d=>[2,3,0,1,5,4][d]
+const vec=(p,d,n=1)=>p.map((a,i)=>a+n*DIR[d][i])
+const key=p=>p[0]+16+32*(p[2]+16)+1024*(p[1]+1)
+const valid=p=>Array.isArray(p)&&p.length===3&&p.every(Number.isInteger)&&Math.abs(p[0]+.5)<16&&Math.abs(p[2]+.5)<16&&p[1]>=0&&p[1]<24
+const solid=['stone','white_wool','red_wool','cyan_wool','obsidian','redstone_lamp','target','barrel','slime_block']
+const torch=t=>t==='redstone_torch',piston=t=>t==='piston'||t==='sticky_piston',diode=t=>t==='repeater'||t==='comparator'
+const wire=t=>t==='redstone_wire',glue=t=>t==='slime_block'||t==='honey_block',switcher=t=>t==='lever'||t==='stone_button'
+const thin=t=>wire(t)||diode(t)||switcher(t)||torch(t)
+const full=t=>solid.includes(t)||['glass','honey_block','redstone_block','observer','piston','sticky_piston'].includes(t)
+const kinds=['stone','glass','white_wool','red_wool','cyan_wool','obsidian','redstone_wire','redstone_torch','lever','stone_button','redstone_block','repeater','comparator','observer','redstone_lamp','piston','sticky_piston','slime_block','honey_block','target','barrel']
+const names=['east','south','west','north','up','down']
+function fresh(p,t,d=0,f=4,n=1,on=false){
+ return {p,t,d,f,n,on:!!on,power:torch(t)||t==='redstone_block'?15:0,strong:0,weak:0,mask:0,due:0,lit:false,locked:false,seen:null,off:[],burn:0,busy:0,extended:false,blocked:false}
+}
+class World{
+ constructor(){this.cells=new Map();this.tick=0;this.base=new Map();this.moved=[];this.drops=[]}
+ get(p){
+  if(p[1]===-1&&valid([p[0],0,p[2]])){
+   let k=key(p)
+   if(!this.base.has(k))this.base.set(k,fresh(p,'stone'))
+   return this.base.get(k)
+  }
+  return valid(p)?this.cells.get(key(p)):undefined
+ }
+ near(b,d){return this.get(vec(b.p,d))}
+ put(p,t,d=0,f=4,n=1,on=false){
+  if(!valid(p)||this.get(p)||!kinds.includes(t))return false
+  let b=fresh([...p],t,d,f,n,on)
+  this.cells.set(key(p),b)
+  return b
+ }
+ supported(b){
+  if(!thin(b.t))return true
+  const support=this.near(b,opp(b.f))
+  return full(support?.t)&&!(torch(b.t)&&b.f===5)
+ }
+ remove(p){
+  let b=this.get(p)
+  if(!b||!valid(p))return
+  if(b.t==='piston_head'){let root=this.near(b,opp(b.d));if(root)root.extended=false}
+  if(b.extended)this.cells.delete(key(vec(p,b.d)))
+  this.cells.delete(key(p))
+ }
+ prune(){
+  for(let b of this.cells.values())if(!this.supported(b)){this.remove(b.p);this.drops.push(b.p)}
+ }
+ use(b){
+  if(!b)return
+  if(b.t==='lever'||b.t==='comparator'||wire(b.t))b.on=!b.on
+  if(b.t==='repeater')b.n=b.n%4+1
+  if(b.t==='stone_button'&&!b.on){b.on=true;b.due=this.tick+20}
+  if(b.t==='target'){b.power=b.n;b.due=this.tick+20}
+  this.settle()
+ }
+ links(b){
+  let mask=0,edges=[],up=0
+  for(let d of SIDES){
+   const a=this.near(b,d),t=a?.t
+   if(wire(t)||switcher(t)||torch(t)||t==='target'||t==='redstone_block'||diode(t)&&d%2===a.d%2||t==='observer'&&a.d===opp(d))mask|=1<<d
+   if(wire(t))edges.push(a)
+   else if(full(t)&&!solid.includes(this.near(b,4)?.t)&&wire(this.near(a,4)?.t)){
+    mask|=1<<d;up|=1<<d;edges.push(this.near(a,4))
+   }
+   if(!solid.includes(t)&&wire(this.get(vec(vec(b.p,d),5))?.t)){
+    const low=this.get(vec(vec(b.p,d),5))
+    if(solid.includes(this.near(b,5)?.t)){edges.push(low);mask|=1<<d}
+   }
+  }
+  if(mask)b.on=false
+  if(mask===0&&!b.on)mask=15
+  else if((mask&5)&&!(mask&10))mask=5
+  else if((mask&10)&&!(mask&5))mask=10
+  b.mask=mask;b.up=up;return edges
+ }
+ // Face d is the direction from the source towards the receiver.
+ emits(b,d,skipWire=false){
+  if(!b)return 0
+  const t=b.t
+  if(wire(t))return !skipWire&&(d===5||d<4&&(b.mask&(1<<d)))?b.power:0
+  if(torch(t))return d!==opp(b.f)?b.power:0
+  if(switcher(t)||t==='target'||t==='redstone_block')return b.power
+  if(diode(t)||t==='observer')return d===b.d?b.power:0
+  return 0
+ }
+ read(b,d,skipWire=false){
+  const a=this.near(b,d)
+  return a?Math.max(this.emits(a,opp(d),skipWire),a.strong,skipWire?0:a.weak):0
+ }
+ max(b,dirs=ALL,skipWire=false){let p=0;for(let d of dirs)p=Math.max(p,this.read(b,d,skipWire));return p}
+ settle(){
+  const dust=[],queue=[]
+  for(const a of this.base.values())a.strong=a.weak=0
+  for(const b of this.cells.values()){
+   b.strong=b.weak=0
+   if(switcher(b.t))b.power=b.on?15:0
+   if(wire(b.t)){b.power=0;dust.push(b)}
+  }
+  for(const b of this.cells.values()){
+   if(!b.power)continue
+   const d=switcher(b.t)?opp(b.f):torch(b.t)?4:diode(b.t)||b.t==='observer'?b.d:-1
+   if(d<0)continue
+   const a=this.near(b,d)
+   if(a&&solid.includes(a.t))a.strong=Math.max(a.strong,b.power)
+  }
+  const graph=new Map()
+  for(let b of dust){
+   graph.set(b,this.links(b));b.power=this.max(b,ALL,true)
+   if(b.power)queue.push(b)
+  }
+  for(let i=0;i<queue.length;i++){
+   let b=queue[i]
+   for(let a of graph.get(b))if(a.power<b.power-1){a.power=b.power-1;queue.push(a)}
+  }
+  for(let b of dust)if(b.power)for(let d of ALL){
+   const a=this.near(b,d)
+   if(solid.includes(a?.t))a.weak=Math.max(a.weak,this.emits(b,d))
+  }
+  for(let b of this.cells.values()){
+   if(b.t==='redstone_lamp'){
+    if(this.max(b)||b.strong||b.weak){b.lit=true;b.due=0}
+    else if(b.lit&&!b.due)b.due=this.tick+4
+   }
+   if(diode(b.t)){
+    let rear=this.near(b,opp(b.d)),input=this.read(b,opp(b.d))
+    if(wire(rear?.t))input=rear.power
+    if(b.t==='comparator'){
+     if(rear?.t==='barrel')input=rear.n
+     else if(solid.includes(rear?.t)&&input<15){let c=this.near(rear,opp(b.d));if(c?.t==='barrel')input=c.n}
+    }
+    let side=0
+    for(let d of [(b.d+1)%4,(b.d+3)%4]){
+     const a=this.near(b,d)
+     if(diode(a?.t)&&a.d===opp(d)||b.t==='comparator'&&(wire(a?.t)||a?.t==='redstone_block'))side=Math.max(side,a.power)
+    }
+    b.locked=b.t==='repeater'&&side>0
+    b.want=b.t==='repeater'?(input?15:0):b.on?Math.max(0,input-side):input>=side?input:0
+    if(!b.locked&&b.want!==b.power&&!b.due)b.due=this.tick+(b.t==='repeater'?2*b.n:2)
+   }
+   if(torch(b.t)){
+    let support=this.near(b,opp(b.f))
+    b.want=support&&this.max(support) || this.tick<b.burn?0:15
+    if(b.want!==b.power&&!b.due)b.due=this.tick+2
+   }
+  }
+  for(const b of this.cells.values())if(b.t==='observer'){
+   const a=this.near(b,opp(b.d))
+   const state=a?[a.t,a.d,a.f,a.n,+a.on,a.power,a.mask,a.up,+a.lit,+a.extended,+a.locked].join(','):'air'
+   if(b.seen!==null&&state!==b.seen&&!b.due)b.due=this.tick+2
+   b.seen=state
+  }
+ }
+ shift(first,d,base,pull){
+  if(!first)return true
+  const group=new Set([first]),broken=new Set()
+  for(let b of group){
+   if(b===base||b.busy>this.tick||b.extended||b.t==='piston_head'||b.t==='obsidian'||b.t==='barrel'||!valid(b.p))return false
+   if(thin(b.t)){if(pull&&b===first)return false;broken.add(b);continue}
+   if(!valid(vec(b.p,d)))return false
+   const dest=this.near(b,d)
+   if(dest)group.add(dest)
+   if(glue(b.t))for(let k of ALL){
+    const a=this.near(b,k)
+    if(a&&a!==base&&valid(a.p)&&!thin(a.t)&&a.t!=='obsidian'&&a.t!=='barrel'&&(!glue(a.t)||a.t===b.t))group.add(a)
+   }
+  }
+  if(group.size-broken.size>12)return false
+  for(let b of group)this.cells.delete(key(b.p))
+  for(let b of group){
+   if(broken.has(b)){this.drops.push(b.p);continue}
+   b.p=vec(b.p,d);this.cells.set(key(b.p),b);this.moved.push([key(b.p),d])
+  }
+  return true
+ }
+ actuate(b){
+  if(this.tick<b.busy)return
+  const pos=vec(b.p,b.d),above={p:vec(b.p,4)}
+  const direct=this.max(b,ALL.filter(d=>d!==b.d))
+  const qc=this.max(above,[0,1,2,3,4])
+  b.quasi=!!qc&&!direct
+  const on=!!(direct||qc)
+  b.blocked=false
+  if(on===b.extended)return
+  if(on){
+   if(!valid(pos)||!this.shift(this.get(pos),b.d,b,false)){b.blocked=true;return}
+   this.cells.set(key(pos),fresh(pos,'piston_head',b.d));b.extended=true;b.since=this.tick
+   this.moved.push([key(pos),b.d])
+  }else{
+   this.cells.delete(key(pos));b.extended=false
+   if(b.t==='sticky_piston'&&this.tick-b.since>2)this.shift(this.get(vec(pos,b.d)),opp(b.d),b,true)
+  }
+  b.busy=this.tick+2
+ }
+ step(){
+  this.moved=[];this.drops=[];this.settle();this.tick++
+  for(const b of this.cells.values()){
+   if(!b.due||b.due>this.tick)continue
+   b.due=0
+   if(b.t==='stone_button')b.on=false
+   if(b.t==='redstone_lamp')b.lit=false
+   if(b.t==='target')b.power=0
+   if(b.t==='observer'){b.power=b.power?0:15;if(b.power)b.due=this.tick+2}
+   if(b.t==='comparator')b.power=b.want
+   if(b.t==='repeater'&&!b.locked)b.power=b.power?b.want:15
+   if(torch(b.t)&&b.power!==b.want){
+    b.power=b.want
+    if(!b.power){
+     b.off=b.off.filter(t=>this.tick-t<=60);b.off.push(this.tick)
+     if(b.off.length>=8){b.burn=this.tick+160;b.due=b.burn}
+    }
+   }
+  }
+  this.settle()
+  for(let b of [...this.cells.values()])if(piston(b.t)&&this.get(b.p)===b)this.actuate(b)
+  this.prune();this.settle()
+ }
+ signal(b){
+  if(!b)return 0
+  if(piston(b.t))return b.extended?15:0
+  if(b.t==='redstone_lamp')return b.lit?15:0
+  if(b.t==='barrel')return b.n
+  return Math.max(b.strong,b.weak,b.power)
+ }
+ encode(){
+  return JSON.stringify({format:'rs-java-1',blocks:[...this.cells.values()].filter(b=>b.t!=='piston_head').map(b=>[...b.p,kinds.indexOf(b.t),b.d,b.f,b.n,+b.on,+b.extended])})
+ }
+ static decode(raw){
+  const obj=JSON.parse(raw),w=new World()
+  if(obj?.format!=='rs-java-1'||!Array.isArray(obj.blocks)||obj.blocks.length>24576)throw Error('format')
+  for(let row of obj.blocks){
+   if(!Array.isArray(row)||row.length!==9||!row.every(Number.isInteger))throw Error('cell')
+   const [x,y,z,i,d,f,n,on,ext]=row,t=kinds[i]
+   if(!t||d<0||d>(diode(t)?3:5)||f<0||f>5||(!switcher(t)&&!torch(t)&&f!==4)||n<0||n>15||t==='repeater'&&(n<1||n>4)||![0,1].includes(on)||![0,1].includes(ext)||ext&&!piston(t))throw Error('state')
+   const b=w.put([x,y,z],t,d,f,n,on)
+   if(!b)throw Error('position')
+   if(b.t==='stone_button'&&on)b.due=20
+   if(ext){
+    const q=vec(b.p,d)
+    if(!valid(q)||w.get(q))throw Error('head')
+    b.extended=true;b.since=-10;w.cells.set(key(q),fresh(q,'piston_head',d))
+   }
+  }
+  for(const b of w.cells.values())if(!w.supported(b))throw Error('support')
+  w.settle();return w
+ }
+}
+function sample(id){
+ const w=new World(),put=(x,y,z,t,d=0,f=4,n=1,on=false)=>w.put([x,y,z],t,d,f,n,on)
+ const dust=(x,y,z)=>put(x,y,z,'redstone_wire')
+ if(id===0){
+  // Three delay lines share a real repeater clock driven by an inverted feedback loop.
+  put(-6,0,0,'stone');put(-5,0,0,'redstone_torch',0,0)
+  for(let x of [-8,-7,-5,-4])dust(x,0,-2)
+  dust(-8,0,-1);dust(-8,0,0);put(-7,0,0,'repeater',0,4,3);dust(-4,0,-1)
+  put(-6,0,-2,'repeater',2,4,4)
+  dust(-4,0,0)
+  for(let z=1;z<=4;z++)dust(-4,0,z)
+  for(let z of [0,2,4]){
+   put(-3,0,z,'repeater',0,4,z/2+1)
+   for(let j=0;j<4;j++){
+    let x=j*3-2
+    for(let i=0;i<j;i++)put(x,i,z,j%2?'cyan_wool':'white_wool')
+    dust(x,j,z)
+    for(let i=0;i<=j;i++)put(x+1,i,z,i===j?'redstone_lamp':'glass')
+    dust(x+1,j+1,z)
+    for(let i=0;i<=j;i++)put(x+2,i,z,i===j?'stone':'glass')
+    put(x+2,j+1,z,'repeater',0,4,1)
+   }
+   put(10,4,z,'redstone_lamp')
+   for(let y=0;y<4;y++)put(10,y,z,'glass')
+  }
+ }else if(id===1){
+  for(let i=0;i<3;i++){
+   const h=i*2
+   put(0,h,0,'stone');put(0,h+1,0,'redstone_torch')
+   put(1,h+1,0,'redstone_lamp')
+  }
+  put(0,6,0,'redstone_lamp');put(-1,0,0,'lever',0,2)
+ }else if(id===2){
+  put(-4,0,0,'lever');dust(-3,0,0);put(-2,0,0,'sticky_piston',4)
+  put(-2,1,0,'slime_block');put(-1,1,0,'slime_block');put(0,1,0,'honey_block');put(1,1,0,'honey_block')
+  put(1,0,0,'sticky_piston',4);dust(2,0,0);put(3,0,0,'lever')
+  for(let x of [-2,-1,0,1])put(x,2,0,'white_wool')
+  put(-1,4,0,'observer',4);put(-1,5,0,'redstone_lamp')
+ }else if(id===3){
+  put(-4,0,0,'lever');for(let x of [-3,-2,-1,1,2])dust(x,0,0)
+  put(0,0,0,'repeater');put(3,0,0,'redstone_lamp')
+  put(0,0,1,'repeater',3);dust(0,0,2);put(0,0,3,'lever')
+ }else if(id===4){
+  put(-1,0,0,'barrel',0,4,12);put(0,0,0,'comparator',0,4,1,true)
+  for(let x=1;x<=9;x++)dust(x,0,0)
+  put(10,0,0,'redstone_lamp');put(0,0,1,'comparator',3);put(0,0,2,'barrel',0,4,5)
+ }else if(id===5){
+  put(0,0,0,'piston');put(1,0,0,'stone');put(0,2,0,'stone');put(0,3,0,'lever')
+ }
+ w.settle();return w
+}
+if(typeof module!=='undefined')module.exports={World,sample,key,vec,DIR,kinds,names,opp,thin,piston,diode,wire,torch,switcher,valid,solid}
