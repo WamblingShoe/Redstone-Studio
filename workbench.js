@@ -7,7 +7,7 @@ const SLOT='rs.java.1',PROJECTS='rs.java.projects',colors=['#85dfca','#ffc27b','
 const tr=(a,b)=>es?a:b
 const spanish=['Piedra','Cristal','Lana blanca','Lana roja','Lana cian','Obsidiana','Polvo','Antorcha','Palanca','Botón','Redstone','Repetidor','Comparador','Observador','Lámpara','Pistón','Pegajoso','Slime','Miel','Diana','Barril','Tolva','Bombilla','Azufre','Cinabrio','Ladrillo nieve']
 const english=['Stone','Glass','White wool','Red wool','Cyan wool','Obsidian','Dust','Torch','Lever','Button','Redstone','Repeater','Comparator','Observer','Lamp','Piston','Sticky piston','Slime','Honey','Target','Barrel','Hopper','Copper bulb','Sulfur','Cinnabar','Snow bricks']
-const named11={chest:'Cofre',trapped_chest:'Cofre trampa',dropper:'Soltador',dispenser:'Dispensador',note_block:'Bloque musical',daylight_detector:'Sensor solar',composter:'Compostador',cake:'Tarta',rail:'Raíl',powered_rail:'Raíl propulsor',detector_rail:'Raíl detector',activator_rail:'Raíl activador',iron_door:'Puerta de hierro',oak_pressure_plate:'Placa de roble',oak_button:'Botón de roble',oak_trapdoor:'Trampilla de roble',oxidized_copper_bulb:'Bombilla oxidada',water_cauldron:'Caldero con agua',sand:'Arena',gravel:'Grava'}
+const named11={crafter:'Fabricador',chest:'Cofre',trapped_chest:'Cofre trampa',dropper:'Soltador',dispenser:'Dispensador',note_block:'Bloque musical',daylight_detector:'Sensor solar',composter:'Compostador',cake:'Tarta',rail:'Raíl',powered_rail:'Raíl propulsor',detector_rail:'Raíl detector',activator_rail:'Raíl activador',iron_door:'Puerta de hierro',oak_pressure_plate:'Placa de roble',oak_button:'Botón de roble',oak_trapdoor:'Trampilla de roble',oxidized_copper_bulb:'Bombilla oxidada',water_cauldron:'Caldero con agua',sand:'Arena',gravel:'Grava'}
 const label=t=>es&&named11[t]?named11[t]:t==='use'?tr('Usar','Use'):t==='erase'?tr('Quitar','Remove'):t==='piston_head'?tr('Cabeza','Head'):(es?spanish:english)[coreKinds.indexOf(t)]||String(t).replaceAll("_"," ").replace(/^./,c=>c.toUpperCase())
 const dirs=()=>es?['Este','Sur','Oeste','Norte','Arriba','Abajo']:['East','South','West','North','Up','Down']
 const orientable=t=>diode(t)||piston(t)||t==='observer'||container(t)||rail(t)||hatch(t)||stairs(t)||chest(t)
@@ -28,6 +28,15 @@ function icon(t){
  const a=document.createElement('canvas');a.width=48;a.height=42
  const c=a.getContext('2d');c.imageSmoothingEnabled=false
  function tile(x,y,w,h,m){c.drawImage(texture(m),x,y,w,h)}
+ if(crafter(t)){
+  tile(4,1,40,40,'wood')
+  for(let i=0;i<9;i++){
+   const x=8+i%3*11,y=5+Math.floor(i/3)*11
+   tile(x,y,10,10,'case')
+   c.fillStyle=i===4?'#efad48':'#27272d';c.fillRect(x+1,y+1,8,8)
+  }
+  return a
+ }
  if(wire(t)||torch(t)||diode(t)||switcher(t)){
   if(wire(t)){tile(18,3,11,36,'dark');tile(5,16,38,10,'pin');tile(18,14,12,12,'#ff5136');return a}
   if(!torch(t))tile(4,26,40,9,'board')
@@ -51,7 +60,7 @@ function nextDir(d,t){
 }
 $('version').onchange=e=>{
  const v=e.target.value
- const incompatible=[...new Set([...world.cells.values()].filter(b=>!available(v,b.t)).map(b=>label(b.t)))]
+ const incompatible=[...new Set([...world.cells.values()].filter(b=>!available(v,b.t)||!stockAllowed13(v,b)).map(b=>label(b.t)))]
  if(!releases.has(v)||incompatible.length){
   $('version').value=world.version
   return notice(tr('Incompatibles con Java ','Unsupported in Java ')+v+' · '+incompatible.join(', '))
@@ -70,6 +79,7 @@ function language(){
  options.push(tr('Tolva con bloqueo','Locked hopper'),tr('Memoria de cobre','Copper memory'),tr('Clasificador de hierro','Iron sorter'),tr('Puerta AND','AND gate'),tr('Pilas de 64, 16 y 1','Stack sizes 64, 16, 1'))
  options.push(tr('Taller de mecanismos','Mechanism lab'),tr('Raíles y sensores','Rails and sensors'))
  options.push(tr('Clasificador triple','Triple sorter'),tr('Contador de 4 bits','4-bit counter'),tr('Puerta 2 × 2','2 × 2 door'),tr('Medidor de señal','Power meter'))
+ options.push(tr('Compactadora de oro','Gold compactor'))
  demoNames12=options
  const choices=options.map((n,i)=>new Option(n,String(i)))
  choices[7].disabled=true
@@ -142,6 +152,7 @@ function loadWorld(w,id=7,remember=false,reset=true){
   selected={15:[-2,3,-4],16:[-5,0,0],17:[0,1,-3],18:[-8,0,0]}[id]
   pins={15:[[-1,1,-4],[-1,1,0],[-1,1,4]],16:[[-4,0,0],[-2,0,0],[0,0,0]],17:[[-3,1,0],[2,1,0]],18:[[-8,0,0],[0,0,0]]}[id]
  }
+ if(id===19){w.tutorial=id;selected=[-1,1,0];pins=[[0,0,0],[0,0,-2],[0,1,-2]]}
  if(id===13){w.tutorial=13;selected=[-4,0,-1];pins=[[-2,0,-1],[-3,0,2],[3,0,-2]]}
  if(id===12){selected=[-2,0,2];pins=[-2,0,2].map(z=>[-1,0,z])}
  if(id===10){w.tutorial=10;selected=[0,2,0];pins=[[1,2,0],[1,0,0],[-1,1,0]]}
@@ -161,7 +172,7 @@ function restore(from,to){
  if(!isExample12())save()
  refresh()
 }
-function state(p){const a=p&&world.get(p);return a?[a.t,a.d,a.n,a.on,a.power,a.extended,a.lit,a.locked,a.mask,a.count,a.slots?.join(','),a.high].join('/'):'air'}
+function state(p){const a=p&&world.get(p);return a?[a.t,a.d,a.n,a.on,a.power,a.extended,a.lit,a.locked,a.mask,a.count,a.disabled,a.cycles,a.slots?.join(','),a.high].join('/'):'air'}
 function rewind(i){
  if(!frames[i])return
  idleFrame12=null;playing=false;index=i;const frame=frames[i];world.serial=frame.serial;world.tick=frame.tick;world.cells=structuredClone(frame.cells);world.base.clear();world.settle();aim=null;refresh()
@@ -172,7 +183,7 @@ function resting12(w){
  if(w.moved.length||w.drops.length)return false
  for(const b of w.cells.values()){
   if(b.due||b.event||b.slide||b.busy>w.tick||b.burn>w.tick||b.ready>=w.tick||
-     b.retracted+2>w.tick||b.played+6>w.tick||b.fired+3>w.tick||
+     b.craftedAt+6>w.tick||b.retracted+2>w.tick||b.played+6>w.tick||b.fired+3>w.tick||
      (b.fallAt&&b.p[1]>0))return false
  }
  return true
@@ -282,6 +293,9 @@ function lessonInput(){
  return world.tutorial===8&&a?.t==='lever'||world.tutorial===9&&a?.t==='stone_button'?a:null
 }
 function qcGuide(){
+ const line=$('line13')
+ line.hidden=world.tutorial!==19
+ if(!line.hidden)factoryLine13(line)
  if(guided12())return
  const input=lessonInput()
  if(input){
@@ -343,6 +357,7 @@ function hint11(t){
  if(rail(t))return tr('Tramo recto · R cambia el eje','Straight track · R changes axis')
  if(hatch(t))return tr('Apertura por señal','Signal opens gate')
  if(t==='trapped_chest')return tr('Usar simula un jugador','Use simulates one viewer')
+ if(crafter(t))return tr('Un pulso por receta · 4 ticks','One pulse per recipe · 4 ticks')
  if(t==='dropper')return tr('Envía al inventario frontal · 4 ticks','Transfers into facing inventory · 4 ticks')
  if(t==='dispenser')return tr('Inventario y pulso · sin entidades','Inventory and pulse · no entities')
  if(falling(t))return tr('Caída simplificada','Approximate gravity')
@@ -384,6 +399,13 @@ function diagnostics(){
   if(b.strong||b.weak)info.push(b.strong?tr('Potencia fuerte','Strong power'):tr('Potencia débil','Weak power'))
   if(paired(b))info.push(tr('Cofre doble · ','Double chest · ')+world.stores(b).reduce((n,c)=>n+c.count,0))
   else if(container(t))info.push(tr('Objetos ','Items ')+b.count+' · '+Math.round(100*fullness(b)/capacity(t))+'%')
+  if(crafter(t)){
+   const r=recipeFor(b.slots)
+   info.push(tr('Comparador ','Comparator ')+crafterLevel(b)+' / 9')
+   if(r)info.push(tr('Preparado · ','Ready · ')+r.amount+' × '+itemName(r.id))
+   if(b.result)info.push(tr('Última fabricación · ','Last craft · ')+b.result.amount+' × '+itemName(b.result.id)+(b.result.lost?tr(' · Expulsados ',' · Ejected ')+b.result.lost:''))
+   else if(b.result===null)info.push(tr('Pulso sin receta válida','No matching recipe on pulse'))
+  }
   if(t==='hopper')info.push(b.locked?tr('Bloqueada','Locked'):b.ready>world.tick?'Δt '+(b.ready-world.tick):tr('Disponible','Ready'))
   if(bulb(t))info.push(tr('Luz ','Light ')+(b.on?brightness(t):0),b.on?tr('Encendida','Lit'):tr('Apagada','Unlit'),tr('Entrada ','Input ')+(b.high?15:0))
   if(t==='target')info.push(tr('Pulsa para simular una flecha','Click to simulate an arrow'))
@@ -397,8 +419,8 @@ function diagnostics(){
  $('use').hidden=!interactive(t)
  $('rotate').hidden=!orientable(t)||b.extended||paired(b)
  $('slots').hidden=!container(t)
- $('slots').textContent=tr('Editar ranuras','Edit slots')
- const simple=container(t)&&!paired(b)&&quickStone(b)
+ $('slots').textContent=crafter(t)?tr('Recetas y ranuras','Recipes and slots'):tr('Editar ranuras','Edit slots')
+ const simple=container(t)&&!crafter(t)&&!paired(b)&&quickStone(b)
  $('exact').hidden=!simple
  if(container(t)){
   $('exact').max=capacity(t)
@@ -443,7 +465,7 @@ function transform(mirror){
    const original={...b.props}
    for(const k of names.slice(0,4))delete b.props[k]
    for(let i=0;i<4;i++)if(original[names[i]])b.props[names[turn(i)]]=original[names[i]]
-   for(const field of ['facing','orientation'])if(names.includes(original[field]))b.props[field]=names[turn(names.indexOf(original[field]))]
+   for(const field of ['facing','orientation','top_face'])if(names.includes(original[field]))b.props[field]=names[turn(names.indexOf(original[field]))]
    if(!mirror&&['x','z'].includes(original.axis))b.props.axis=original.axis==='x'?'z':'x'
    if(mirror&&paired(b))b.props.type=b.props.type==='left'?'right':'left'
    if(mirror&&door(b.t))b.props.hinge=original.hinge==='right'?'left':'right'
@@ -457,7 +479,7 @@ function trial(){
  const proposed=new Map()
  for(const b of clip.data){
   const p=add(b.p,anchor)
-  if(!available(world.version,b.t)||!valid(p)||world.get(p)||p[1]>cut||proposed.has(key(p)))return false
+  if(!available(world.version,b.t)||!stockAllowed13(world.version,b)||!valid(p)||world.get(p)||p[1]>cut||proposed.has(key(p)))return false
   proposed.set(key(p),{...b,p})
  }
  const view=Object.create(world)
@@ -471,7 +493,8 @@ function stamp(){
   let p=add(b.p,anchor),c=fresh(p,b.t,b.d,b.f,b.n,b.on)
   if(b.props)c.props=structuredClone(b.props)
   if(container(b.t))inventory(c,b.slots)
-  if(bulb(b.t)||hatch(b.t)||dispenser(b.t))c.high=b.high
+  if(crafter(b.t))maskSlots(c,b.disabled||0)
+  if(bulb(b.t)||hatch(b.t)||dispenser(b.t)||crafter(b.t))c.high=b.high
   c.extended=b.extended;c.since=-10;if(button(b.t)&&b.on)c.due=world.tick+buttonTime(b.t)
   world.cells.set(key(p),c)
  }
@@ -580,17 +603,18 @@ $('rotate').onclick=()=>{let b=cur();if(!b||b.extended)return;before();b.d=nextD
 function quickStone(b){
  return b.slots.every((s,i)=>s===Math.max(0,Math.min(64,b.count-i*64)))
 }
-const itemNames=['Piedra','Lingote de hierro','Lingote de oro','Diamante','Redstone','Roca','Palo','Tierra','Lingote de cobre','Esmeralda','Carbón','Cuarzo','Papel','Hueso','Carne podrida','Pólvora','Perla de ender','Bola de nieve','Cubo','Vagoneta','Cubo con agua','Frasco de miel','Pepita de oro','Pepita de hierro','Hilo','Flecha','Frasco de cristal','Vara de blaze']
-const itemColors=['#abb4c1','#edf5ff','#ffce46','#4ce4ea','#ff5144','#778398','#b88555','#895237','#f79c69','#50d996','#414959','#ffddcf','#fdf8e2','#f3ecd2','#af6b38','#687282','#27b399','#ecffff','#b3c5cd','#7f8a95','#5891dd','#fea72d','#ffcd46','#bfc9df','#e8ebee','#b29977','#b1e6fd','#ffa540']
+const itemNames=['Piedra','Lingote de hierro','Lingote de oro','Diamante','Redstone','Roca','Palo','Tierra','Lingote de cobre','Esmeralda','Carbón','Cuarzo','Papel','Hueso','Carne podrida','Pólvora','Perla de ender','Bola de nieve','Cubo','Vagoneta','Cubo con agua','Frasco de miel','Pepita de oro','Pepita de hierro','Hilo','Flecha','Frasco de cristal','Vara de blaze','Bloque de oro','Bloque de hierro','Bloque de diamante','Bloque de esmeralda','Bloque de cobre','Bloque de redstone','Bloque de carbón','Polvo de hueso','Bloque de hueso','Trigo','Bala de heno','Lapislázuli','Bloque de lapislázuli','Bola de slime','Bloque de slime','Polvo de blaze','Bloque de nieve','Bloque de cuarzo','Lana blanca','Ladrillos de piedra','Tablones de roble','Cofre','Mesa de trabajo','Horno','Tolva','Vagoneta con tolva','Soltador','Observador','Palanca','Antorcha de redstone','Antorcha','Pistón','Pistón pegajoso','Repetidor','Comparador','Fabricador','Raíl','Raíl propulsor','Pan','Botón de piedra','Placa de presión de piedra','Losa de piedra','Cristal','Panel de cristal','Barrotes de hierro']
+const itemColors=['#abb4c1','#edf5ff','#ffce46','#4ce4ea','#ff5144','#778398','#b88555','#895237','#f79c69','#50d996','#414959','#ffddcf','#fdf8e2','#f3ecd2','#af6b38','#687282','#27b399','#ecffff','#b3c5cd','#7f8a95','#5891dd','#fea72d','#ffcd46','#bfc9df','#e8ebee','#b29977','#b1e6fd','#ffa540','#f2bd34','#e4e7e8','#40d9c8','#2dda81','#cc7348','#d92d28','#302e37','#f9f5d6','#e9dcb8','#ecc853','#e0aa36','#3862ba','#18459b','#84c65a','#69ce69','#f99524','#edf7ff','#e3dfd8','#f5f3f5','#848692','#b38954','#c48333','#a4693d','#757785','#525969','#555c69','#8c8a93','#787984','#947753','#f13234','#f99d36','#a5855b','#7dba4e','#ff7960','#f66a52','#bc7747','#ac997a','#e7b34d','#c78940','#999da6','#969aa3','#868993','#b6e8ed','#9ed4ec','#d6e9ff']
 const itemName=i=>es?itemNames[i]:items[i].replaceAll('_',' ')
 $('slots').onclick=()=>{
  const b=cur()
  if(!container(b?.t))return
+ if(crafter(b.t))return craftEditor13(b)
  const halves=world.stores(b),draft=halves.flatMap(c=>c.slots)
  let at=0
  dialog(label(b.t)+' · '+b.p.join(', '),'<div id="rack"></div><p id="stat"></p><div id="fields"><select id="kind" aria-label="Item"></select><input id="qty" aria-label="Count" type="number" min="1" max="64"><button id="empty">'+tr('Vaciar','Clear')+'</button></div><div class="row"><button id="filter">'+tr('Filtro 41 + 4','Filter 41 + 4')+'</button><button class="hot" id="apply">'+tr('Aplicar','Apply')+'</button></div>')
  const kind=$('kind'),qty=$('qty')
- kind.replaceChildren(new Option(tr('Vacía','Empty'),'-1'),...items.map((s,i)=>new Option(itemName(i),String(i))))
+ kind.replaceChildren(new Option(tr('Vacía','Empty'),'-1'),...items.flatMap((s,i)=>itemAllowed13(world.version,i)?[new Option(itemName(i),String(i))]:[]))
  function render(){
   $('rack').replaceChildren(...draft.map((s,i)=>{
    const id=itemId(s),a=makeButton('',()=>{at=i;sync()})
@@ -662,10 +686,10 @@ $('list').onclick=()=>{
 }
 $('export').onclick=()=>{
  playing=false;refresh()
- dialog(tr('Llevar a Java','Export to Java'),'<p>'+tr('Se exporta el montaje completo en su posición actual. No se guardan los ticks pendientes. Prueba primero en un mundo creativo de Java '+world.version+'.','Exports the whole current build without pending ticks. Test first in a Java '+world.version+' creative world.')+'</p><label><input type="checkbox" id="floor" checked> '+tr('Incluir base de piedra','Include stone foundation')+'</label><p>'+tr('Litematica: coloca el archivo en la carpeta schematics de tu instancia. Para bloques de estructuras usa .nbt. Se conservan las ranuras de los 28 objetos admitidos.','For Litematica, put the file in the instance schematics folder. Use .nbt for structure blocks. Slot positions are preserved for 28 supported items.')+'</p>')
+ dialog(tr('Llevar a Java','Export to Java'),'<p>'+tr('Se exporta el montaje completo en su posición actual. No se guardan los ticks pendientes. Prueba primero en un mundo creativo de Java '+world.version+'.','Exports the whole current build without pending ticks. Test first in a Java '+world.version+' creative world.')+'</p><label><input type="checkbox" id="floor" checked> '+tr('Incluir base de piedra','Include stone foundation')+'</label><p>'+tr('Litematica: coloca el archivo en la carpeta schematics de tu instancia. Para bloques de estructuras usa .nbt. Se conservan las ranuras de los 73 objetos admitidos.','For Litematica, put the file in the instance schematics folder. Use .nbt for structure blocks. Slot positions are preserved for 73 supported items.')+'</p>')
  if([...world.cells.values()].some(b=>modelOnly(b.t))){
   const warning=document.createElement('p')
-  warning.textContent=tr('Las maquetas se exportan con el estado predeterminado del bloque. Revisa orientación, bloques dobles y contenido en Java.','Models export with default block states. Check facing, multi-block parts and contents in Java.')
+  warning.textContent=tr('Las maquetas pueden perder estados o datos al exportar. Revisa orientación, bloques dobles y contenido en Java.','Model states or data may be lost on export. Check facing, multi-block parts and contents in Java.')
   $('content').append(warning)
  }
  if(!releases.get(world.version))$('content').replaceChildren(ui('p',tr('Este perfil histórico permite JSON y PNG.','This historical profile supports JSON and PNG.')))
@@ -746,7 +770,7 @@ function init(){
    const raw=location.hash.slice(1)
    dialog('Aurora','<p>'+tr('Este enlace pertenece a la versión anterior. Los componentes virtuales no tienen equivalencia directa en Java. Descarga el diseño original.','This is a legacy circuit. Its virtual components cannot be translated directly to Java. Download the original design.')+'</p>')
    $('content').append(makeButton('↓ JSON',()=>json({circuit:raw},'aurora')))
-  }else if(demoKey!==null&&/^(?:[0-689]|1[0-8])$/.test(demoKey))id=+demoKey
+  }else if(demoKey!==null&&/^(?:[0-689]|1[0-9])$/.test(demoKey))id=+demoKey
   else if(readLocal(SLOT)){w=World.decode(readLocal(SLOT));id=7}
  }catch{msg=tr('Diseño no compatible','Unsupported design')}
  const requested=new URLSearchParams(location.search).get('java')

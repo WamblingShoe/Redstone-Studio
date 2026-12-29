@@ -70,17 +70,86 @@ const sampleNeeds=[
  'barrel hopper lever comparator redstone_wire redstone_lamp','stone_button copper_bulb comparator redstone_wire redstone_lamp',
  'hopper barrel stone lever comparator glass white_wool repeater redstone_torch redstone_wire','stone lever redstone_torch redstone_wire redstone_lamp','hopper comparator redstone_wire redstone_lamp','oak_button redstone_wire oxidized_copper_bulb iron_door oak_trapdoor oak_pressure_plate composter comparator redstone_lamp chest dropper stone_button',`lever powered_rail detector_rail redstone_lamp`,
  'hopper barrel stone lever comparator glass white_wool repeater redstone_torch redstone_wire',
- 'stone_button copper_bulb comparator','sticky_piston glass stone redstone_wire lever','daylight_detector redstone_wire redstone_lamp repeater']
+ 'stone_button copper_bulb comparator','sticky_piston glass stone redstone_wire lever','daylight_detector redstone_wire redstone_lamp repeater',
+ 'barrel hopper crafter comparator redstone_wire lever stone']
 const canSample=(i,v)=>sampleNeeds[i]!==undefined&&sampleNeeds[i].split(' ').every(t=>!t||available(v,t))
 for(const t of registry.ids){
  if(/^(?:stripped_)?(?:bamboo_block|bamboo_mosaic)$|^(?:smooth_|polished_|chiseled_|cut_|cracked_|mossy_|infested_|gilded_|waxed_|exposed_|oxidized_|weathered_).*(?:deepslate|tuff|copper|blackstone|cobblestone|brick|quartz|sandstone|stone|basalt|sulfur|cinnabar)$|^(?:raw_|dried_kelp|bone|amethyst|nether_wart|warped_wart|honeycomb|moss|pale_moss|resin|purpur|quartz|netherite|nether_brick|budding_amethyst|red_mushroom|brown_mushroom).*_block$/.test(t))bulk.add(t)
 }
-for(const t of 'dispenser dropper note_block bookshelf furnace smoker blast_furnace jukebox loom crafting_table smithing_table cartography_table fletching_table podzol mycelium coarse_dirt rooted_dirt mud_bricks terracotta sculk soul_soil prismarine dark_prismarine basalt polished_basalt smooth_basalt smooth_quartz chiseled_quartz_block quartz_pillar purpur_pillar sponge wet_sponge gilded_blackstone cobbled_deepslate packed_mud red_sand melon pumpkin carved_pumpkin jack_o_lantern crying_obsidian reinforced_deepslate lodestone ancient_debris nether_gold_ore nether_quartz_ore calcite shroomlight tnt dried_kelp_block bone_block amethyst_block budding_amethyst'.split(' '))bulk.add(t)
-const container=t=>t==='barrel'||t==='hopper'||t==='chest'||t==='trapped_chest'||boxStore(t)||dispenser(t)
-const capacity=t=>t==='hopper'?320:dispenser(t)?576:1728
+for(const t of 'crafter dispenser dropper note_block bookshelf furnace smoker blast_furnace jukebox loom crafting_table smithing_table cartography_table fletching_table podzol mycelium coarse_dirt rooted_dirt mud_bricks terracotta sculk soul_soil prismarine dark_prismarine basalt polished_basalt smooth_basalt smooth_quartz chiseled_quartz_block quartz_pillar purpur_pillar sponge wet_sponge gilded_blackstone cobbled_deepslate packed_mud red_sand melon pumpkin carved_pumpkin jack_o_lantern crying_obsidian reinforced_deepslate lodestone ancient_debris nether_gold_ore nether_quartz_ore calcite shroomlight tnt dried_kelp_block bone_block amethyst_block budding_amethyst'.split(' '))bulk.add(t)
+const container=t=>t==='crafter'||t==='barrel'||t==='hopper'||t==='chest'||t==='trapped_chest'||boxStore(t)||dispenser(t)
+const capacity=t=>t==='hopper'?320:dispenser(t)||t==='crafter'?576:1728
 // Stable inventory codes. Zero is empty. The identifier stride stays at 64 for v8 saves.
-const items=['stone','iron_ingot','gold_ingot','diamond','redstone','cobblestone','stick','dirt','copper_ingot','emerald','coal','quartz','paper','bone','rotten_flesh','gunpowder','ender_pearl','snowball','bucket','minecart','water_bucket','honey_bottle','gold_nugget','iron_nugget','string','arrow','glass_bottle','blaze_rod']
-const limitOf=id=>[19,20].includes(id)?1:[16,17,18,21].includes(id)?16:64
+const items=['stone','iron_ingot','gold_ingot','diamond','redstone','cobblestone','stick','dirt','copper_ingot','emerald','coal','quartz','paper','bone','rotten_flesh','gunpowder','ender_pearl','snowball','bucket','minecart','water_bucket','honey_bottle','gold_nugget','iron_nugget','string','arrow','glass_bottle','blaze_rod','gold_block','iron_block','diamond_block','emerald_block','copper_block','redstone_block','coal_block','bone_meal','bone_block','wheat','hay_block','lapis_lazuli','lapis_block','slime_ball','slime_block','blaze_powder','snow_block','quartz_block','white_wool','stone_bricks','oak_planks','chest','crafting_table','furnace','hopper','hopper_minecart','dropper','observer','lever','redstone_torch','torch','piston','sticky_piston','repeater','comparator','crafter','rail','powered_rail','bread','stone_button','stone_pressure_plate','stone_slab','glass','glass_pane','iron_bars']
+// Crafting grids hold regular inventory codes. Empty disabled cells count for
+// comparator reads but never accept items. Item IDs are append-only for saves.
+const crafter=t=>t==='crafter'
+const crafterLevel=b=>b.slots.reduce((n,s,i)=>n+Number(!!s||!!(b.disabled&1<<i)),0)
+function maskSlots(b,mask){
+ if(!crafter(b.t)||!Number.isInteger(mask)||mask<0||mask>511||b.slots.some((s,i)=>s&&(mask&1<<i)))throw Error('disabled slots')
+ b.disabled=mask;b.n=crafterLevel(b)
+}
+function insertion(b,id){
+ let best=-1,min=65
+ for(let i=0;i<b.slots.length;i++){
+  if(b.disabled&1<<i)continue
+  const s=b.slots[i]
+  if(!s)return i
+  if(itemId(s)===id&&units(s)<limitOf(id)&&units(s)<min){
+   if(!crafter(b.t))return i
+   best=i;min=units(s)
+  }
+ }
+ return best
+}
+const craftRules=[],gridRecipes=new Map(),looseRecipes=new Map()
+function registerRecipe(out,amount,pattern,keys,loose=false){
+ const rows=pattern.split('/'),width=rows[0].length
+ const ids=keys.split(' ').map(s=>items.indexOf(s)),id=items.indexOf(out)
+ if(id<0||ids.includes(-1)||rows.some(s=>s.length!==width))throw Error(out)
+ const grid=Array(9).fill(-1)
+ rows.forEach((s,y)=>[...s].forEach((ch,x)=>{if(ch!=='.')grid[3*y+x]=ids[+ch]}))
+ const recipe={id,amount,grid,loose}
+ craftRules.push(recipe)
+ if(loose){looseRecipes.set(grid.filter(i=>i>=0).sort().join(','),recipe);return}
+ for(let dy=0;dy<=3-rows.length;dy++)for(let dx=0;dx<=3-width;dx++)for(let mirror=0;mirror<=1;mirror++){
+  const shape=Array(9).fill(-1)
+  for(let y=0;y<rows.length;y++)for(let x=0;x<width;x++)shape[(dy+y)*3+dx+x]=grid[y*3+(mirror?width-x-1:x)]
+  gridRecipes.set(shape.join(','),recipe)
+ }
+}
+for(const [small,large] of [
+ ['gold_nugget','gold_ingot'],['iron_nugget','iron_ingot'],['gold_ingot','gold_block'],['iron_ingot','iron_block'],
+ ['diamond','diamond_block'],['emerald','emerald_block'],['copper_ingot','copper_block'],['redstone','redstone_block'],
+ ['coal','coal_block'],['bone_meal','bone_block'],['wheat','hay_block'],['lapis_lazuli','lapis_block'],['slime_ball','slime_block']
+]){
+ registerRecipe(large,1,'000/000/000',small)
+ registerRecipe(small,9,'0',large,true)
+}
+for(const args of [
+ ['bone_meal',3,'0','bone',true],['blaze_powder',2,'0','blaze_rod',true],['snow_block',1,'00/00','snowball'],
+ ['quartz_block',1,'00/00','quartz'],['white_wool',1,'00/00','string'],['stone_bricks',4,'00/00','stone'],
+ ['stick',4,'0/0','oak_planks'],['chest',1,'000/0.0/000','oak_planks'],['crafting_table',1,'00/00','oak_planks'],
+ ['furnace',1,'000/0.0/000','cobblestone'],['bucket',1,'0.0/.0.','iron_ingot'],['minecart',1,'0.0/000','iron_ingot'],
+ ['hopper',1,'0.0/010/.0.','iron_ingot chest'],['hopper_minecart',1,'0/1','hopper minecart'],
+ ['dropper',1,'000/0.0/010','cobblestone redstone'],['observer',1,'000/112/000','cobblestone redstone quartz'],
+ ['lever',1,'0/1','stick cobblestone'],['redstone_torch',1,'0/1','redstone stick'],['torch',4,'0/1','coal stick'],
+ ['piston',1,'000/121/131','oak_planks cobblestone iron_ingot redstone'],['sticky_piston',1,'0/1','slime_ball piston'],
+ ['repeater',1,'010/222','redstone_torch redstone stone'],['comparator',1,'.0./010/222','redstone_torch quartz stone'],
+ ['crafter',1,'000/010/232','iron_ingot crafting_table redstone dropper'],['rail',16,'0.0/010/0.0','iron_ingot stick'],
+ ['powered_rail',6,'0.0/010/020','gold_ingot stick redstone'],['bread',1,'000','wheat'],
+ ['stone_button',1,'0','stone'],['stone_pressure_plate',1,'00','stone'],['stone_slab',6,'000','stone'],
+ ['glass_bottle',3,'0.0/.0.','glass'],['glass_pane',16,'000/000','glass'],['iron_bars',16,'000/000','iron_ingot']
+])registerRecipe(...args)
+function recipeFor(slots){
+ const ids=slots.map(itemId)
+ return gridRecipes.get(ids.join(','))||looseRecipes.get(ids.filter(i=>i>=0).sort().join(','))
+}
+
+// The first 28 item IDs retain the legacy inventory contract.
+const itemAllowed13=(version,i)=>i<28||!registryNames.has(items[i])||available(version,items[i])
+const stockAllowed13=(version,b)=>!b.slots||b.slots.every(s=>!s||itemAllowed13(version,itemId(s)))
+const limitOf=id=>[19,20].includes(id)||items[id]==='hopper_minecart'?1:[16,17,18,21].includes(id)?16:64
 const itemId=s=>s?Math.floor((s-1)/64):-1
 const units=s=>s?(s-1)%64+1:0
 function stack(id,n){
@@ -90,17 +159,19 @@ function stack(id,n){
 const stoneSlots=(t,count)=>Array.from({length:capacity(t)/64},(_,i)=>Math.min(64,Math.max(0,count-i*64)))
 function inventory(b,slots){
  if(!container(b.t)||!Array.isArray(slots)||slots.length!==capacity(b.t)/64||!slots.every(s=>Number.isInteger(s)&&s>=0&&s<=items.length*64&&units(s)<=limitOf(itemId(s))))throw Error('slots')
+ if(b.disabled&&slots.some((s,i)=>s&&(b.disabled&1<<i)))throw Error('disabled slots')
  b.slots=slots.slice()
  b.count=slots.reduce((a,s)=>a+units(s),0)
  b.n=level(b)
 }
 const fullness=b=>b.slots?b.slots.reduce((sum,s)=>sum+units(s)*64/limitOf(itemId(s)),0):b.count
-const level=b=>b.count?1+Math.floor(14*fullness(b)/(b.slots?.length*64||capacity(b.t))):0
+const level=b=>crafter(b.t)?crafterLevel(b):b.count?1+Math.floor(14*fullness(b)/(b.slots?.length*64||capacity(b.t))):0
 const analog=b=>container(b?.t)?b.sharedLevel??level(b):bulb(b?.t)?+b.on*15:b?.t==='cake'?14-2*b.n:b?.t==='composter'?b.n:b?.t==='lava_cauldron'?3:b?.t==='cauldron'?0:['water_cauldron','powder_snow_cauldron'].includes(b?.t)?b.n:null
 const names=['east','south','west','north','up','down']
 function fresh(p,t,d=0,f=4,n=defaultN(t),on=false){
  if((plate(t)||t==='water_cauldron'||t==='powder_snow_cauldron')&&!n)n=1
  const b={p,t,d,f,n,...(container(t)?{count:n?Math.max(1,Math.ceil((n-1)*capacity(t)/14)):0,ready:0}:{}),on:!!on,power:torch(t)||t==='redstone_block'?15:0,strong:0,weak:0,mask:0,due:0,lit:false,locked:false,seen:null,off:[],burn:0,busy:0,extended:false,blocked:false}
+ if(crafter(t))b.disabled=0
  if(container(t))inventory(b,stoneSlots(t,b.count))
  return b
 }
@@ -309,10 +380,10 @@ class World{
      }
     }
    }
-   if(hatch(b.t)||dispenser(b.t)||b.t==='note_block'){
+   if(hatch(b.t)||dispenser(b.t)||crafter(b.t)||b.t==='note_block'){
     const high=!!(this.max(b)||(this.mate(b)&&this.max(this.mate(b)))||b.strong||b.weak||(dispenser(b.t)&&this.max({p:vec(b.p,4)})))
     if(hatch(b.t)&&high!==!!b.high)b.on=high
-    if(high&&!b.high&&dispenser(b.t)&&!b.due)this.schedule(b,4)
+    if(high&&!b.high&&(dispenser(b.t)||crafter(b.t))&&!b.due)this.schedule(b,4)
     if(high&&!b.high&&b.t==='note_block'&&!this.near(b,4))b.played=this.tick
     b.high=high
    }
@@ -349,7 +420,7 @@ class World{
   }
   for(const b of this.cells.values())if(b.t==='observer'){
    const a=this.near(b,opp(b.d))
-   const state=a?[a.t,a.d,a.f,a.n,+a.on,a.power,a.mask,a.up,a.props?.type,a.props?.half,a.paneMask,+a.lit,+a.extended,+a.locked,+!!a.high].join(','):'air'
+   const state=a?[a.t,a.d,a.f,crafter(a.t)?+(a.craftedAt+6>this.tick):a.n,+a.on,a.power,a.mask,a.up,a.props?.type,a.props?.half,a.paneMask,+a.lit,+a.extended,+a.locked,+!!a.high].join(','):'air'
    if(b.seen!==null&&state!==b.seen&&!b.due)this.schedule(b,2)
    b.seen=state
   }
@@ -395,6 +466,23 @@ class World{
   }
   b.busy=this.tick+2
  }
+ craft(b){
+  const r=recipeFor(b.slots)
+  b.fired=this.tick;b.sent=false
+  if(!r){b.result=null;return}
+  const spent=b.slots.filter(Boolean).map(itemId)
+  inventory(b,b.slots.map(s=>s?stack(itemId(s),units(s)-1):0))
+  const output=this.near(b,b.d)
+  // Use the ordinary insertion rules for every product, even into a second grid.
+  const packet={t:'barrel',p:b.p,slots:[stack(r.id,r.amount)],count:r.amount}
+  if(container(output?.t))for(const target of this.stores(output)){
+   while(packet.count&&this.moveSingle(packet,target)){}
+  }
+  b.sent=true;b.craftedAt=this.tick
+  b.result={id:r.id,amount:r.amount,lost:packet.count}
+  b.cycles=(b.cycles||0)+1
+  this.onCraft?.(b,spent,b.result)
+ }
  moveItem(from,to){
   if(!container(from?.t)||!container(to?.t))return false
   for(const a of this.stores(from))for(const b of this.stores(to))if(this.moveSingle(a,b))return true
@@ -405,7 +493,7 @@ class World{
    for(let i=0;i<a.slots.length;i++){
     const s=a.slots[i]
     if(!s)continue
-    const id=itemId(s),j=b.slots.findIndex(v=>!v||itemId(v)===id&&units(v)<limitOf(id))
+    const id=itemId(s),j=insertion(b,id)
     if(j<0)continue
     if(b.t==='hopper'&&!b.count&&b.ready<=this.tick)b.ready=this.tick+(b.checked===this.tick?7:8)
     a.slots[i]=stack(id,units(s)-1)
@@ -436,6 +524,7 @@ class World{
    if(!b.due||b.due>this.tick)continue
    b.due=0
    if(button(b.t))b.on=false
+   if(crafter(b.t))this.craft(b)
    if(b.t==='dropper')b.sent=this.moveItem(b,this.near(b,b.d))
    if(dispenser(b.t))b.fired=this.tick
    if(b.t==='redstone_lamp')b.lit=false
@@ -474,7 +563,7 @@ class World{
   return Math.max(b.strong,b.weak,b.power)
  }
  encode(){
-  return JSON.stringify({format:'rs-java-1',version:this.version,states:[...this.cells.values()].filter(b=>b.props).map(b=>[key(b.p),b.props]),edges:[...this.cells.values()].filter(b=>(dispenser(b.t)||hatch(b.t)||b.t==='note_block')&&(b.high||b.due)).map(b=>[key(b.p),+!!b.high,Math.max(0,b.due-this.tick)]),waiting:[...this.cells.values()].filter(b=>b.waiting).map(b=>key(b.p)),blocks:[...this.cells.values()].filter(b=>b.t!=='piston_head').map(b=>[...b.p,extraKind(b.t)?b.t:coreKinds.indexOf(b.t),b.d,b.f,container(b.t)?level(b):b.n,+b.on,+b.extended,...(container(b.t)?[b.count,Math.max(0,b.ready-this.tick),...b.slots]:bulb(b.t)?[+!!b.high]:[])])})
+  return JSON.stringify({format:'rs-java-1',version:this.version,grids:[...this.cells.values()].filter(b=>crafter(b.t)&&b.disabled).map(b=>[key(b.p),b.disabled]),states:[...this.cells.values()].filter(b=>b.props).map(b=>[key(b.p),b.props]),edges:[...this.cells.values()].filter(b=>(dispenser(b.t)||crafter(b.t)||hatch(b.t)||b.t==='note_block')&&(b.high||b.due)).map(b=>[key(b.p),+!!b.high,Math.max(0,b.due-this.tick)]),waiting:[...this.cells.values()].filter(b=>b.waiting).map(b=>key(b.p)),blocks:[...this.cells.values()].filter(b=>b.t!=='piston_head').map(b=>[...b.p,extraKind(b.t)?b.t:coreKinds.indexOf(b.t),b.d,b.f,container(b.t)?level(b):b.n,+b.on,+b.extended,...(container(b.t)?[b.count,Math.max(0,b.ready-this.tick),...b.slots]:bulb(b.t)?[+!!b.high]:[])])})
  }
  static decode(raw){
   const obj=JSON.parse(raw),w=new World(obj?.version??'1.20.1')
@@ -488,7 +577,7 @@ class World{
    if(row.length>=11&&container(t)){
     if(row[9]<0||row[9]>capacity(t)||row[10]<0||row[10]>8)throw Error('inventory')
     inventory(b,row.length===11?stoneSlots(t,row[9]):row.slice(11))
-    if(b.count!==row[9])throw Error('inventory count')
+    if(b.count!==row[9]||!stockAllowed13(w.version,b))throw Error('inventory count or version')
     b.ready=row[10]
    }else if(row.length===10&&bulb(t)&&[0,1].includes(row[9]))b.high=!!row[9]
    else if(row.length!==9)throw Error('state')
@@ -507,12 +596,20 @@ class World{
     b.props=cleanState(props)
    }
   }
+  if(obj.grids!==undefined){
+   if(!Array.isArray(obj.grids)||obj.grids.length>w.cells.size)throw Error('grids')
+   const seen=new Set()
+   for(const row of obj.grids){
+    if(!Array.isArray(row)||row.length!==2||!w.cells.has(row[0])||seen.has(row[0]))throw Error('grid')
+    seen.add(row[0]);maskSlots(w.cells.get(row[0]),row[1])
+   }
+  }
   if(obj.edges!==undefined){
    if(!Array.isArray(obj.edges)||obj.edges.length>w.cells.size)throw Error('edges')
    for(const row of obj.edges){
     if(!Array.isArray(row)||row.length!==3||!row.every(Number.isInteger))throw Error('edge')
     const [id,high,delay]=row,b=w.cells.get(id)
-    if(!b||!(dispenser(b.t)||hatch(b.t)||b.t==='note_block')||![0,1].includes(high)||delay<0||delay>4||delay&&!dispenser(b.t))throw Error('edge')
+    if(!b||!(dispenser(b.t)||crafter(b.t)||hatch(b.t)||b.t==='note_block')||![0,1].includes(high)||delay<0||delay>4||delay&&!dispenser(b.t)&&!crafter(b.t))throw Error('edge')
     b.high=!!high
     if(delay)w.schedule(b,delay)
    }
@@ -608,6 +705,19 @@ function sample(id,version=latest){
   if(!available(version,'copper_bulb'))throw Error('version')
   put(-2,0,0,'stone_button');put(-1,0,0,'copper_bulb');put(0,0,0,'comparator')
   dust(1,0,0);put(2,0,0,'redstone_lamp')
+ }else if(id===19){
+  // Two independent 9-strength thresholds. One enabled input hopper, no clocks.
+  const source=put(0,2,0,'barrel',4,4,0)
+  inventory(source,[stack(22,64),stack(22,17),...Array(25).fill(0)])
+  put(0,1,0,'hopper',5,4,0)
+  put(-2,1,0,'stone');put(-1,1,0,'lever',0,0,1,true)
+  put(0,0,0,'crafter',3,4,0)
+  put(0,0,-1,'hopper',3,4,0)
+  put(0,0,-2,'crafter',4,4,0)
+  put(0,1,-2,'barrel',4,4,0)
+  for(const [x,z,d] of [[0,1,1],[-1,1,0],[0,-3,3],[1,-3,2]])put(x,0,z,'comparator',d)
+  for(const [x,z] of [[-2,1],[2,-3]])maskSlots(put(x,0,z,'crafter',0,4,0),511)
+  for(const [x,z] of [[0,2],[1,2],[2,2],[2,1],[2,0],[1,0], [0,-4],[-1,-4],[-2,-4],[-2,-3],[-2,-2],[-1,-2]])dust(x,0,z)
  }else if(id===15){
   const prototype=sample(10,version)
   for(const z of [-4,0,4]){
@@ -662,4 +772,4 @@ function sample(id,version=latest){
  }
  w.settle();return w
 }
-if(typeof module!=='undefined')module.exports={extraKind,operated,buttonTime,brightness,analog,profiles,canSample,modelOnly,generated,coreKinds,limitOf,fullness,stack,itemId,items,units,inventory,latest,releases,available,capacity,level,World,sample,key,vec,DIR,kinds,names,opp,thin,piston,diode,wire,torch,switcher,valid,solid}
+if(typeof module!=='undefined')module.exports={craftRules,recipeFor,maskSlots,extraKind,operated,buttonTime,brightness,analog,profiles,canSample,modelOnly,generated,coreKinds,limitOf,fullness,stack,itemId,items,units,inventory,latest,releases,available,capacity,level,World,sample,key,vec,DIR,kinds,names,opp,thin,piston,diode,wire,torch,switcher,valid,solid}

@@ -110,7 +110,7 @@ function plan12(){
  draw()
 }
 function contents12(b){
- return (b.slots||[]).map((s,i)=>s?(i+1)+' · '+itemName(itemId(s))+' × '+units(s):'').filter(Boolean).join(' / ')
+ return (b.slots||[]).map((s,i)=>s?(i+1)+' · '+itemName(itemId(s))+' × '+units(s):b.disabled&1<<i?(i+1)+' × '+tr('Bloqueada','Disabled'):'').filter(Boolean).join(' / ')
 }
 // Compare frames by coordinate, including removals and piston motion.
 function changes12(w,a,b){
@@ -122,7 +122,7 @@ function changes12(w,a,b){
   const signal=x=>x?w.signal(x):0
   let reason
   if(!u||!v||u.t!==v.t)reason='block'
-  else if(u.count!==v.count||u.slots&&u.slots.join()!==v.slots.join())reason='items'
+  else if(u.count!==v.count||u.disabled!==v.disabled||u.cycles!==v.cycles||u.slots&&u.slots.join()!==v.slots.join())reason='items'
   else if(u.extended!==v.extended||u.locked!==v.locked||u.on!==v.on||u.lit!==v.lit||u.high!==v.high)reason='state'
   else if(signal(u)!==signal(v))reason='power'
   else if(u.n!==v.n||u.d!==v.d||u.f!==v.f)reason='config'
@@ -275,9 +275,10 @@ function gallery12(){
   ['Hierro, oro, diamante y descarte','Iron, gold, diamonds and overflow'],
   ['Cuenta hacia atrás de 15 a 0','Count down from 15 to 0'],
   ['Cuatro pistones con una palanca','Four pistons on one switch'],
-  ['Convierte intensidad en luces','Convert power to lights']
+  ['Convierte intensidad en luces','Convert power to lights'],
+  ['81 pepitas → 9 lingotes → 1 bloque','81 nuggets → 9 ingots → 1 block']
  ]
- for(const i of [15,17,16,18,10,2,13,9,0,11,8,14,4,5,12,1,3,6]){
+ for(const i of [19,15,17,16,18,10,2,13,9,0,11,8,14,4,5,12,1,3,6]){
   if(!canSample(i,world.version))continue
   const w=sample(i,world.version)
   if([0,18,1,4,12,13].includes(i))for(let k=0;k<12;k++)w.step()
@@ -288,13 +289,18 @@ function gallery12(){
  $('content').append(grid)
 }
 function guided12(){
- const id=world.tutorial,anchor={15:[-2,3,-4],16:[-5,0,0],17:[0,1,-3],18:[-8,0,0]}[id]
+ const id=world.tutorial,anchor={19:[-1,1,0],15:[-2,3,-4],16:[-5,0,0],17:[0,1,-3],18:[-8,0,0]}[id]
  if(!anchor)return false
  const input=world.get(anchor)
  if(!input||!interactive(input.t))return false
  $('lesson').hidden=false
  let msg,action
- if(id===15){
+ if(id===19){
+  const left=(world.get([0,2,0])?.count||0)+(world.get([0,1,0])?.count||0)
+  const n=world.get([0,0,0])?.cycles||0,k=world.get([0,1,-2])?.count||0
+  msg=tr('Oro · ','Gold · ')+left+tr(' pepitas en cola',' nuggets queued')+'\n'+n+tr(' lingotes · ',' ingots · ')+k+tr(' bloques',' blocks')
+  action=input.on?tr('Iniciar fabricación','Start crafting'):tr('Cerrar entrada','Lock input')
+ }else if(id===15){
   const outputs=[-4,0,4].map(z=>world.get([-1,1,z])?.count||0)
   msg=tr('Hierro · Oro · Diamante · Resto','Iron · Gold · Diamond · Other')+'\n'+[...outputs,world.get([0,3,5])?.count||0].join('   /   ')+'\n'+tr('Entrada · ','Input · ')+(world.get([0,4,-4])?.count||0)
   action=input.on?tr('Iniciar clasificación','Start sorting'):tr('Cerrar entrada','Lock input')
@@ -323,31 +329,48 @@ function transport12(){
  if(!cells.some(b=>container(b.t))){
   root.append(ui('p',tr('Añade tolvas o contenedores para medir el transporte.','Add hoppers or storage to measure transfers.')),makeButton(tr('Ver ejemplos','Browse examples'),gallery12));return
  }
- const list=cells.filter(b=>b.t==='lever'),duration=numeric(Math.min(400,max),1,max)
- const lever=select9([['-',tr('Sin cambios','No changes')],...list.map(b=>[key(b.p),tr('Accionar ','Toggle ')+b.p.join(' ')])],(world.tutorial===15||world.tutorial===10||world.tutorial===8)&&list[0]?.on?key(list[0].p):'-')
+ const list=cells.filter(b=>b.t==='lever'),duration=numeric(Math.min(world.tutorial===19?720:400,max),1,max)
+ const lever=select9([['-',tr('Sin cambios','No changes')],...list.map(b=>[key(b.p),tr('Accionar ','Toggle ')+b.p.join(' ')])],(world.tutorial===19||world.tutorial===15||world.tutorial===10||world.tutorial===8)&&list[0]?.on?key(list[0].p):'-')
  const result=ui('div'),run=makeButton(tr('Ejecutar prueba','Run test'),()=>{
   if(!duration.checkValidity()||!+duration.value)return
   stopLab();result.textContent=tr('Calculando…','Running…')
-  const worker=runningLab=new Worker('runner.js?v=12.1')
+  const worker=runningLab=new Worker('runner.js?v=13')
   worker.onerror=()=>{stopLab();result.textContent=tr('No se pudo completar la prueba','Test failed')}
   worker.onmessage=e=>{
    stopLab()
-   const {ticks,balanced,total,rows,routes}=e.data
+   const {ticks,balanced,total,rows,routes,crafts}=e.data
+   const lost=crafts.reduce((n,r)=>n+r.lost,0)
    const headings=[tr('Inventario','Storage'),tr('Inicio','Start'),'↓','↑',tr('Fin','End'),tr('Bloqueo','Locked'),tr('Espera','Stalled'),tr('Cambio neto','Net change')]
    rows.sort((a,b)=>Math.abs(b.end-b.start)-Math.abs(a.end-a.start))
    const report=[headings,...rows.map(r=>[label(r.t)+' · '+r.p.join(' '),r.start,r.in,r.out,r.end,r.locked,r.blocked,r.net.map((n,i)=>n?(n>0?'+':'')+n+' '+itemName(i):'').filter(Boolean).join(', ')])]
    const detail=[['A','B',tr('Objeto','Item'),'×',tr('Primero','First'),tr('Último','Last'),tr('Objetos/h','Items/h')],...routes.map(r=>[r.a.join(' '),r.b.join(' '),itemName(r.id),r.count,r.first,r.last,Math.round(r.count*72000/ticks)])]
    const summary=ui('div','','metrics12')
-   for(const [k,v] of [[tr('Objetos totales','Total items'),total],[tr('Rutas','Routes'),routes.length],[tr('Tiempo','Time'),ticks/20+' s'],[tr('Balance','Balance'),balanced?'✓ OK':'⚠']]){
+   for(const [k,v] of [[tr('Objetos al inicio','Starting items'),total],[tr('Rutas','Routes'),routes.length],[tr('Tiempo','Time'),ticks/20+' s'],[tr('Balance','Balance'),lost?'⚠ −'+lost:balanced?'✓ OK':'⚠']]){
     const cell=ui('div');cell.append(ui('strong',v),ui('small',k));summary.append(cell)
    }
    const highlights=ui('div','','destinations12')
-   for(const r of rows.filter(r=>r.in>0&&!r.out&&r.t!=='hopper').slice(0,12)){
+   for(const r of rows.filter(r=>r.in>0&&!r.out&&r.t!=='hopper'&&!crafter(r.t)).slice(0,12)){
     const card=makeButton('',()=>locate(r.p))
     card.append(icon(r.t),ui('span',r.net.map((n,i)=>n>0?'+'+n+' '+itemName(i):'').filter(Boolean).join(', ')),ui('small',r.p.join(' ')+' · T+'+r.last))
     highlights.append(card)
    }
-   result.replaceChildren(summary,highlights,ui('p',tr('↓ Recibidos · ↑ Enviados. Bloqueo y espera se miden en ticks. La espera cuenta tolvas con objetos listas para transferir que no pudieron vaciarse.','↓ Received · ↑ Sent. Lock and stall times in ticks. Stalled hoppers had items ready but could not unload.')),table9(report.slice(0,301),i=>locate(rows[i].p)),makeButton('↓ CSV',()=>csv9(report,'storage')))
+   const production=ui('div')
+   if(crafts.length){
+    const batch=new Map()
+    for(const c of crafts)batch.set(c.id,(batch.get(c.id)||0)+c.amount)
+    const log=[['Tick','X','Y','Z',tr('Ingredientes','Ingredients'),tr('Producto','Product'),tr('Cantidad','Amount'),tr('Expulsados','Ejected')],...crafts.map(c=>[c.t,...c.p,c.spent.map(i=>items[i]).join(' '),items[c.id],c.amount,c.lost])]
+    const track=ui('div','','track13')
+    for(const c of crafts.slice(0,100)){
+     const event=makeButton('',()=>locate(c.p))
+     event.title=tr('Ir al fabricador · ','Locate crafter · ')+c.p.join(' ')+' · T+'+c.t
+     event.setAttribute('aria-label',itemName(c.id)+' · T+'+c.t)
+     event.append(ui('span','T+'+c.t),ui('b',c.amount+' × '+itemName(c.id)))
+     if(c.lost)event.className='loss13'
+     track.append(event)
+    }
+    production.append(ui('strong',tr('Fabricación · ','Crafts · ')+[...batch].map(([id,n])=>n+' × '+itemName(id)).join('  →  ')),ui('p',tr('Balance ajustado por recetas. Objetos expulsados sin recoger · ','Balance adjusted for recipes. Uncollected output · ')+lost),track,makeButton(tr('↓ CSV de fabricación','↓ Crafting CSV'),()=>csv9(log,'crafts')))
+   }
+   result.replaceChildren(summary,highlights,production,ui('p',tr('↓ Recibidos · ↑ Enviados. Bloqueo y espera se miden en ticks. La espera cuenta tolvas con objetos listas para transferir que no pudieron vaciarse.','↓ Received · ↑ Sent. Lock and stall times in ticks. Stalled hoppers had items ready but could not unload.')),table9(report.slice(0,301),i=>locate(rows[i].p)),makeButton('↓ CSV',()=>csv9(report,'storage')))
    if(routes.length)result.append(ui('p',tr('Rutas entre celdas. La tasa extrapola el intervalo completo a 20 t/s, incluidos los periodos sin entrada.','Routes between cells. Rates extrapolate the entire test at 20 t/s, including idle periods.')),table9(detail.slice(0,301)),makeButton('↓ CSV',()=>csv9(detail,'transfers')))
    else result.append(ui('p',tr('Sin transferencias. Comprueba las palancas, los filtros y la dirección de salida.','No moves. Check lever settings, filters and facing.')))
   }
@@ -421,7 +444,7 @@ function moduleWorld12(w,a,b){
 }
 function moduleClip12(w,version){
  const cells=[...w.cells.values()]
- if(!cells.length||cells.some(b=>!available(version,b.t)))throw Error('version')
+ if(!cells.length||cells.some(b=>!available(version,b.t)||!stockAllowed13(version,b)))throw Error('version')
  const lo=[0,1,2].map(i=>Math.min(...cells.map(c=>c.p[i])))
  const size=lo.map((n,i)=>Math.max(...cells.map(c=>c.p[i]))-n+1)
  return {size,data:cells.map(b=>({...structuredClone(b),p:add(b.p,lo,-1)}))}
@@ -461,7 +484,7 @@ function modules12(){
   const wrap=ui('div','','module12')
   if(w){
    const el=makeButton('',()=>insert12(w)),{size,parts}=layout12(w)
-   el.disabled=parts.some(c=>!available(world.version,c.t))
+   el.disabled=parts.some(c=>!available(world.version,c.t)||!stockAllowed13(world.version,c))
    el.append(miniature12(w),ui('strong',title),ui('span',size.join(' × ')+' · '+parts.length+tr(' piezas',' parts')),ui('small',el.disabled?tr('Versión incompatible','Incompatible version'):i===undefined?tr('Insertar plantilla','Insert template'):tr('Insertar copia','Insert copy')))
    wrap.append(el)
   }else wrap.append(ui('p',title))
@@ -476,5 +499,98 @@ function modules12(){
  entries.forEach((v,i)=>{
   try{card(World.decode(v.data),v.name,i)}catch{card(null,tr('Módulo incompatible','Incompatible module'),i)}
  })
- for(const id of [10,17,11,16,8,2,9,4,18])if(canSample(id,world.version))card(sample(id,world.version),demoNames12[id])
+ for(const id of [19,10,17,11,16,8,2,9,4,18])if(canSample(id,world.version))card(sample(id,world.version),demoNames12[id])
+}
+
+function craftEditor13(b){
+ const slots=b.slots.slice()
+ let mask=b.disabled||0,at=0
+ dialog(tr('Fabricador','Crafter')+'   /   '+b.p.join('  '),'')
+ $('modal').classList.add('wide9','wide12')
+ const root=$('content'),layout=ui('div','','craft13'),left=ui('section'),right=ui('section')
+ const grid=ui('div','','grid13'),preview=ui('div','','result13'),status=ui('strong'),heading=ui('strong')
+ const choice=select9(craftRules.map((r,i)=>[i,itemName(r.id)+' × '+r.amount+'  ·  '+itemName(r.grid.find(n=>n>=0))]).sort((a,b)=>a[1].localeCompare(b[1])),Math.max(0,craftRules.indexOf(recipeFor(slots))))
+ const ingredient=select9([[-1,tr('Vacía','Empty')],...items.map((_,i)=>[i,itemName(i)]).sort((a,b)=>a[1].localeCompare(b[1]))])
+ const amount=numeric(1,1,64)
+ const lock=makeButton('',()=>{if(!slots[at]){mask^=1<<at;draw()}})
+ const clear=makeButton(tr('Vaciar','Clear'),()=>{slots[at]=0;draw()})
+ const reset=makeButton(tr('Limpiar cuadrícula','Clear grid'),()=>{slots.fill(0);mask=0;at=0;draw()})
+ const fill=makeButton(tr('Cargar receta','Load recipe'),()=>{
+  const r=craftRules[+choice.value]
+  mask=0
+  r.grid.forEach((id,i)=>{slots[i]=id<0?0:stack(id,1);if(id<0)mask|=1<<i})
+  at=slots.findIndex(Boolean);draw()
+ })
+ const apply=makeButton(tr('Aplicar','Apply'),()=>{
+  if(cur()!==b||(!amount.disabled&&!amount.checkValidity()))return
+  before();maskSlots(b,0);inventory(b,slots);maskSlots(b,mask)
+  $('modal').close();commit()
+ })
+ apply.className='hot'
+ ingredient.onchange=()=>{
+  const id=+ingredient.value
+  if(mask&1<<at)return
+  slots[at]=id<0?0:stack(id,Math.min(limitOf(id),units(slots[at])||1))
+  draw()
+ }
+ amount.oninput=()=>{
+  const id=itemId(slots[at]),n=Number(amount.value)
+  if(id>=0&&Number.isInteger(n)&&n>=1&&n<=limitOf(id)){slots[at]=stack(id,n);draw(false)}
+ }
+ amount.onchange=()=>draw()
+ function draw(sync=true){
+  const r=recipeFor(slots),signal=crafterLevel({slots,disabled:mask})
+  const blocked=!!(mask&1<<at),current=itemId(slots[at])
+  if(sync){ingredient.value=String(current);amount.max=limitOf(current);amount.value=units(slots[at])||1}
+  amount.disabled=clear.disabled=!slots[at];ingredient.disabled=blocked;lock.disabled=!!slots[at]
+  lock.textContent=blocked?tr('Habilitar','Enable'):tr('Bloquear','Disable')
+  heading.textContent=tr('Ranura ','Slot ')+(at+1)
+  status.textContent=tr('Señal del comparador  ','Comparator signal  ')+signal+' / 9'
+  grid.replaceChildren(...slots.map((s,i)=>{
+   const disabled=mask&1<<i,id=itemId(s),tile=makeButton('',()=>{at=i;draw()})
+   tile.className=(i===at?'chosen13 ':'')+(disabled?'off13':'')
+   tile.title=(i+1)+' · '+(disabled?tr('Bloqueada','Disabled'):s?itemName(id)+' × '+units(s):tr('Vacía','Empty'))
+   tile.setAttribute('aria-label',tile.title)
+   if(s){
+    const swatch=ui('i');swatch.style.backgroundColor=itemColors[id]
+    tile.append(swatch,ui('span',itemName(id)),ui('b',units(s)))
+   }else tile.textContent=disabled?'×':i+1
+   return tile
+  }))
+  const dest=world.near(b,b.d)
+  preview.replaceChildren(ui('small',tr('Salida · ','Output · ')+dirs()[b.d]),ui('strong',r?r.amount+' × '+itemName(r.id):tr('Sin receta reconocida','No matching recipe')))
+  if(r)preview.append(ui('span',Math.min(...slots.filter(Boolean).map(units))+tr(' pulsos con estos ingredientes',' pulses with these ingredients')))
+  const ok=container(dest?.t)&&(!r||world.stores(dest).some(target=>insertion(target,r.id)>=0))
+  preview.append(ui('span',ok?'→ '+label(dest.t)+' · '+dest.p.join(' '):tr('⚠ Sin espacio de salida. Se expulsarán objetos.','⚠ No storage space. Output will be ejected.')))
+ }
+ left.append(status,grid,reset)
+ right.append(preview,heading,field9(tr('Ingrediente','Ingredient'),ingredient),field9(tr('Cantidad','Count'),amount),line9(clear,lock),ui('p',tr('Solo se pueden bloquear ranuras vacías. Las tolvas las omiten y cada una suma un punto al comparador.','Only empty slots can be disabled. Hoppers skip them and each adds one comparator point.')))
+ layout.append(left,right)
+ root.append(line9(ui('strong',craftRules.length+tr(' recetas',' recipes')),choice,fill),ui('p',tr('Cargar receta sustituye el borrador por una tanda y bloquea los huecos. Aplica para guardar.','Loading a recipe replaces this draft with one batch and disables unused cells. Apply to save.')),layout,line9(makeButton(tr('Cancelar','Cancel'),()=>$('modal').close()),apply))
+ draw()
+ return {slots,choice,fill,grid,ingredient,amount,lock,clear,apply,reset}
+}
+
+function factoryLine13(line){
+ if(!line.children.length){
+  for(const [z,text] of [[0,'A'],[-2,'B']]){
+   const btn=makeButton('',()=>{
+    const b=world.get([0,0,z]);if(!crafter(b?.t))return
+    selected=b.p.slice();refresh();craftEditor13(b)
+   })
+   const board=document.createElement('span')
+   for(let i=0;i<9;i++)board.append(document.createElement('i'))
+   const legend=document.createElement('b');legend.textContent=text
+   btn.append(board,legend);line.append(btn)
+  }
+ }
+ for(const [index,z] of [[0,0],[1,-2]]){
+  const btn=line.children[index],b=world.get([0,0,z])
+  btn.disabled=!crafter(b?.t)
+  if(btn.disabled)continue
+  const label=tr('Ver fabricador ','Open crafter ')+(index?'B':'A')
+  btn.title=label;btn.setAttribute('aria-label',label)
+  btn.children[1].textContent=(index?'B ':'A ')+crafterLevel(b)+'/9'
+  for(let i=0;i<9;i++)btn.children[0].children[i].style.background=b.disabled&1<<i?'#994735':b.slots[i]?'#ffcd61':'#38445b'
+ }
 }

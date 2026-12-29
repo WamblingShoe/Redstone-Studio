@@ -71,6 +71,12 @@ function reviewWorld(w){
    else if(w.stores(dest).every(s=>fullness(s)===capacity(s.t)))report('full')
    if(b.locked)report('locked')
   }
+  if(crafter(b.t)){
+   const r=recipeFor(b.slots),dest=w.near(b,b.d)
+   if(b.result?.lost)report('ejected')
+   if(r&&(!container(dest?.t)||!w.stores(dest).some(target=>insertion(target,r.id)>=0)))report('noStorage')
+   if(!r&&b.count&&crafterLevel(b)===9)report('recipe')
+  }
   if(diode(b.t)&&!w.near(b,opp(b.d)))report('rear')
   if(b.t==='repeater'&&b.locked)report('side')
   if(b.t==='observer'&&!w.near(b,opp(b.d)))report('air')
@@ -119,10 +125,10 @@ function throughput12(source,ticks,release){
  if(!Number.isInteger(ticks)||ticks<1||ticks>2400||source.cells.size*ticks>600000)throw Error('budget')
  const w=forkWorld(source),byKey=new Map(),edges=new Map()
  const counts=()=>items.map(()=>0)
- const total=counts(),final=counts()
+ const total=counts(),final=counts(),delta=counts(),crafts=[]
  for(const b of w.cells.values()){
   if(!container(b.t))continue
-  byKey.set(key(b.p),{p:b.p,t:b.t,start:b.count,in:0,out:0,locked:0,blocked:0,first:null,last:null,net:counts()})
+  byKey.set(key(b.p),{p:b.p,t:b.t,start:b.count,in:0,out:0,locked:0,blocked:0,first:null,last:null,net:counts(),spent:0,made:0,lost:0})
   for(const s of b.slots)if(s)total[itemId(s)]+=units(s)
  }
  if(release!==null){
@@ -138,6 +144,13 @@ function throughput12(source,ticks,release){
   const k=[key(a.p),key(b.p),id].join('/'),edge=edges.get(k)||{a:a.p,b:b.p,id,count:0,first:t}
   edge.count++;edge.last=t;edges.set(k,edge)
  }
+ w.onCraft=(b,spent,{id,amount,lost})=>{
+  const r=byKey.get(key(b.p))
+  r.spent+=spent.length;r.made+=amount;r.lost+=lost
+  for(const x of spent){delta[x]--;r.net[x]--}
+  delta[id]+=amount-lost;r.net[id]+=amount-lost
+  crafts.push({p:b.p,t:w.tick-start,id,amount,lost,spent})
+ }
  for(let t=0;t<ticks;t++){
   w.step()
   for(const [k,r] of byKey){
@@ -150,8 +163,8 @@ function throughput12(source,ticks,release){
  for(const [k,r] of byKey){
   const b=w.cells.get(k)
   r.end=b.count
-  if(r.start+r.in-r.out!==r.end)throw Error('item count')
+  if(r.start+r.in-r.out-r.spent+r.made-r.lost!==r.end)throw Error('item count')
   for(const s of b.slots)if(s)final[itemId(s)]+=units(s)
  }
- return {ticks,rows:[...byKey.values()],routes:[...edges.values()],total:total.reduce((a,b)=>a+b,0),balanced:total.every((n,i)=>n===final[i])}
+ return {ticks,rows:[...byKey.values()],routes:[...edges.values()],total:total.reduce((a,b)=>a+b,0),crafts,balanced:total.every((n,i)=>n+delta[i]===final[i])}
 }

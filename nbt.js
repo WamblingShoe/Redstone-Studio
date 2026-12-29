@@ -53,6 +53,11 @@ function blockState(w,b){
   if(t==='repeater'){a.delay=String(n);a.locked=String(b.locked)}
   if(t==='comparator')a.mode=on?'subtract':'compare'
  }
+ if(crafter(t)){
+  a.orientation=names[d]+'_'+(d<4?'up':b.props?.top_face||'north')
+  delete a.top_face
+  a.triggered=String(!!b.high);a.crafting=String(b.craftedAt+6>w.tick)
+ }
  if(t==='hopper'){a.facing=names[d];a.enabled=String(!b.locked)}
  if(bulb(t)){a.lit=String(on);a.powered=String(!!b.high)}
  if(door(t)){a.half=n===3?'upper':'lower';a.hinge=a.hinge||'left'}
@@ -83,6 +88,7 @@ function entityData(w,b){
   const n=units(s)
   Items.push({Slot:Uint8Array.of(i),id:'minecraft:'+items[itemId(s)],...(releases.get(w.version)<3837?{Count:Uint8Array.of(n)}:{count:n})})
  })
+ if(crafter(b.t))return {id:'minecraft:crafter',Items,disabled_slots:Int32Array.from(ALL.concat([6,7,8]).filter(i=>b.disabled&1<<i)),crafting_ticks_remaining:0,triggered:Uint8Array.of(+!!b.high)}
  return {id:'minecraft:'+(boxStore(b.t)?'shulker_box':b.t),Items,...(b.t==='hopper'?{TransferCooldown:Math.max(0,b.ready-w.tick)}:{})}
 }
 function packStates(index,paletteSize){
@@ -281,6 +287,11 @@ function fromSchematic(data){
   if(t==='redstone_wall_torch'){t='redstone_torch';f=d;d=0}
   if(!kinds.includes(t)||!available(version,t)){missing.add(t);continue}
   if(tile&&!container(t)&&t!=='comparator')throw Error(t+' · unsupported state / NBT')
+  if(crafter(t)){
+   const orientation=a.orientation||'north_up'
+   if(!/^(?:(?:north|south|west|east)_up|(?:up|down)_(?:north|south|west|east))$/.test(orientation))throw Error('crafter orientation')
+   d=names.indexOf(orientation.split('_')[0])
+  }
   if(door(t)){n=a.half==='upper'?3:2}
   if(rail(t)){
    if(a.shape&&!['east_west','north_south'].includes(a.shape))throw Error('straight rails only')
@@ -318,12 +329,18 @@ function fromSchematic(data){
   if(!b)throw Error('Collision '+p.join(' '))
   const extra=cleanState(a)
   for(const k of Object.keys(blockState(w,b).Properties||{}))if(k!=='hinge')delete extra[k]
+  if(crafter(t)&&d>=4)extra.top_face=a.orientation.split('_')[1]
   if(Object.keys(extra).length)b.props=extra
   if(container(t)){
    inventory(b,contents)
+   if(crafter(t)){
+    const slots=tile?.disabled_slots??[]
+    if(!Array.isArray(slots)||slots.length>9||slots.some(i=>!Number.isInteger(i)||i<0||i>8))throw Error('disabled slots')
+    maskSlots(b,slots.reduce((mask,i)=>mask|1<<i,0))
+   }
    if(t==='hopper')b.ready=Math.max(0,Math.min(8,tile?.TransferCooldown||0))
   }
-  if(bulb(t)||dispenser(t)||hatch(t)||t==='note_block')b.high=(a.triggered??a.powered)==='true'
+  if(bulb(t)||dispenser(t)||crafter(t)||hatch(t)||t==='note_block')b.high=(a.triggered??a.powered)==='true'
   b.extended=piston(t)&&a.extended==='true'
  }
  if(missing.size)throw Error([...missing].slice(0,5).join(', ').slice(0,100))

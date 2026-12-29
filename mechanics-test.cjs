@@ -3,6 +3,35 @@ const assert=require('node:assert/strict')
 const {World,sample,profiles,latest,modelOnly,generated,extraKind,inventory,stack,analog,brightness}=require('./sim')
 const {packTextures}=require('./textures')
 const advance=(w,n)=>{while(n--)w.step()}
+// Pulse once per rising edge and validate all registered layouts.
+{
+ const {craftRules,recipeFor,maskSlots,items,units}=require('./sim')
+ for(const r of craftRules){
+  const w=new World(),grid=w.put([0,0,0],'crafter'),out=w.put([1,0,0],'chest'),lever=w.put([-1,0,0],'lever')
+  const cells=r.grid.map(id=>id<0?0:stack(id,items[id]==='minecart'?1:2))
+  inventory(grid,cells)
+  assert.equal(recipeFor(grid.slots),r)
+  w.use(lever);advance(w,3);assert.equal(out.count,0)
+  const copy=World.decode(w.encode());copy.step()
+  assert.equal(copy.get(out.p).count,r.amount)
+  w.step();assert.equal(out.slots[0],stack(r.id,r.amount))
+  advance(w,10);assert.equal(out.count,r.amount)
+  w.use(lever);w.use(lever);advance(w,4)
+  assert.equal(out.count,r.amount*(r.grid.includes(items.indexOf('minecart'))?1:2))
+ }
+ const w=new World(),h=w.put([0,1,0],'hopper',5),grid=w.put([0,0,0],'crafter')
+ maskSlots(grid,510);assert.equal(analog(grid),8)
+ maskSlots(grid,504);assert.equal(analog(grid),6)
+ inventory(h,[stack(1,8),0,0,0,0]);advance(w,65)
+ assert.equal(grid.slots.map(units).join(),'3,3,2,0,0,0,0,0,0')
+ assert.equal(analog(grid),9)
+ assert.throws(()=>maskSlots(grid,511))
+ assert.throws(()=>maskSlots(grid,-1))
+ assert.throws(()=>maskSlots(grid,1023))
+ assert.equal(World.decode(w.encode()).get(grid.p).disabled,504)
+ assert.ok(!new World('1.20.1').put([0,0,0],'crafter'))
+ console.log('PASS '+craftRules.length+' crafting rules, four-tick pulses, pending JSON, slot distribution and version guards')
+}
 const types=[...profiles.get(latest).blocks]
 for(const t of types.filter(extraKind)){
  const w=new World()

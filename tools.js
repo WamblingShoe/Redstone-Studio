@@ -81,7 +81,7 @@ function experiment(){
   if(goal&&(outs.length!==1||!/^[01]+$/.test(goal)||goal.length!==2**levers.length)){result.textContent=tr('Selecciona una salida y escribe un bit por combinación.','Select a single output and enter one bit per combination.');return}
   run.disabled=true;result.textContent=tr('Calculando en una copia…','Running in a copy…')
   const args=logic?[levers.map(b=>b.p),outs,+delay.value]:[input,outs,+start.value,+width.value,+span.value]
-  const worker=runningLab=new Worker('runner.js?v=12.1')
+  const worker=runningLab=new Worker('runner.js?v=13')
   worker.onerror=()=>{stopLab();run.disabled=false;result.textContent=tr('No se pudo ejecutar el ensayo.','Test could not run.')}
   worker.onmessage=e=>{
    stopLab();run.disabled=false
@@ -135,6 +135,9 @@ function signals9(){
 }
 function review9(){
  const notes={
+  ejected:tr('El último lote expulsó objetos sin recoger.','Uncollected output in the last batch.'),
+  noStorage:tr('El producto no cabe en el inventario de salida.','The output inventory cannot accept this product.'),
+  recipe:tr('Cuadrícula completa sin receta reconocida.','All slots used but no matching recipe.'),
   blocked:tr('Pistón bloqueado. Revisa obstáculos y límite de empuje.','Blocked piston. Check obstacles and push limit.'),
   waiting:tr('Falta una actualización vecina','Waiting for a neighbor update'),
   moving:tr('En movimiento. Espera antes de exportar.','Moving. Wait before export.'),
@@ -170,7 +173,7 @@ function guide9(){
    if(b.t==='repeater')extra.push(b.n+' rt')
    if(b.t==='comparator')extra.push(b.on?tr('Resta','Subtract'):tr('Compara','Compare'))
    if(b.t==='lever'||bulb(b.t))extra.push(b.on?'ON':'OFF')
-   b.slots?.forEach((s,j)=>{if(s)extra.push((j+1)+' · '+itemName(itemId(s))+' × '+units(s))})
+   b.slots?.forEach((s,j)=>{if(b.disabled&1<<j)extra.push((j+1)+' × '+tr('Bloqueada','Disabled'));if(s)extra.push((j+1)+' · '+itemName(itemId(s))+' × '+units(s))})
    return [i+1,...b.p.map((v,i)=>v-base[i]+Math.trunc(+origin[i].value)),label(b.t),extra.join(' / ')]
   })]
   body.replaceChildren(table9(rows.slice(0,501),i=>locate(included[i].p)),makeButton('↓ CSV',()=>csv9(rows,'build-guide')))

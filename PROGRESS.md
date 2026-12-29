@@ -2,6 +2,12 @@
 
 Objetivo de Ángel: construir en un mundo 3D sin capas y probar mecanismos trasladables a Minecraft Java, sin componentes inventados. Trabajo autorizado en WamblingShoe/Redstone-Studio con GitHub Pages sobre main. Rama de seguridad archive/aurora-4.1, commit 5dd03df475e6b9b76cc57c0c4cd1167e2fc4e605. No sobrescribir guardados antiguos redstone.v1 ni rs.projects.v1. No publicar recursos del juego. El perfil predeterminado ahora es Java 26.4.1 (5141). No asegurar paridad sin comprobar en el juego.
 
+## Studio 13 · fabricación automática
+
+Base c2231bb. Ejemplo 19 en ?build=19&java=26.4.1 y en Módulos. Abrir Caudal y ejecutar con la palanca inicial y 720 ticks. Se esperan nueve lingotes y un bloque almacenado. La tolva intermedia separa los dos fabricadores para evitar activaciones cruzadas. Último lingote T+655 y bloque T+669 en la simulación. A y B abren la cuadrícula editable. Dos fabricadores auxiliares con máscara 511 sirven de referencia de señal 9. El autoguardado se activa con los cambios estructurales. Usar Ensayar para editar de forma temporal.
+
+sim.js incluye 59 reglas con hasta 73 tipos de objeto. Conservar los índices del inventario y los primeros 28 IDs históricos. lab.js registra ingredientes, producción y expulsiones. bench.js contiene el editor, la vista en vivo y el informe. nbt.js maneja orientación y disabled_slots. Reprobar con las cinco suites indicadas abajo y comprobar en Chrome la vista del ejemplo, las recetas y Caudal. El perfil 26.4.1 cuenta ahora con 412 tipos de taller de soporte desigual, 893 maquetas y 6 estados técnicos. Falta comparar con Java real, gestionar entidades expulsadas, variantes de recetas y más máquinas.
+
 ## Studio 12.1 · módulos y ensayos
 
 Base publicada 24edaae. Prueba en Chrome de Caudal a 400 ticks, galería y plano. Se incorpora Ensayar con copia temporal y restauración en memoria, protección del autoguardado al accionar los ejemplos, reinicio, Módulos con nueve plantillas, resumen de destinos, plano compacto con origen real y base, tabla legible y ahorro de trabajo en reposo. Se han añadido soportes de losa y escalera, losas dobles, paneles y barras. En el perfil 26.4.1 hay 411 tipos de taller de alcance desigual, 894 maquetas y 6 entradas técnicas.

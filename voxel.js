@@ -234,6 +234,21 @@ function drawBlock(b,p=b.p){
   if(b.on)box(vec(top(.84),opp(d),.33),axis(d,.89,.53,.2),t)
   else box(top(.765),[.9,.19,.9],'wood')
   box(vec(top(.58),d,.455),axis(d,.14,.21,.065),t==='trapped_chest'?'pin':'metal')
+ }else if(crafter(t)){
+  const running=b.craftedAt+6>world.tick,lit=running||b.high
+  box(p,[1,1,1],k=>k===d?'case':k===4?'wood':'barrel')
+  const face=vec(p,d,.508)
+  box(face,axis(d,.69,.66,.03),lit?'pin':'#d7b179')
+  box(vec(face,d,.022),axis(d,.55,.42,.04),'#211d26')
+  box(vec(face,d,.047),axis(d,.38,.085,.02),running?'tip':'#524949')
+  const normal=d===4?3:4
+  for(let i=0;i<9;i++){
+   const q=vec(p,normal,.516)
+   q[0]+=(i%3-1)*.27;q[normal===4?2:1]+=(Math.floor(i/3)-1)*.27
+   const color=b.disabled&1<<i?'#61312c':b.slots[i]?running?'tip':'#f7b347':'#332f35'
+   box(q,axis(normal,.22,.22,.033),color)
+  }
+  if(running)glow(face,'#ffb03d99',.7)
  }else if(dispenser(t)){
   box(p,[1,1,1],k=>k===d?t:'case')
   box(vec(p,d,.505),axis(d,.32,.28,.014),b.fired!==undefined&&world.tick-b.fired<3?'pin':'#1a1b22')

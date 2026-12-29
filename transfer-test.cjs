@@ -3,7 +3,7 @@ const files=['registry.js','sim.js','nbt.js','lab.js']
 vm.runInNewContext(files.map(f=>fs.readFileSync(__dirname+'/'+f,'utf8')).join('\n;\n')+`
 ;(async()=>{
  const stateOf=w=>[...w.cells.values()].map(b=>b.t+':'+(b.slots?.join()||'')).sort().join('|')
- for(const id of [0,1,2,3,4,5,8,9,10,11,12,13,14,15,16,17,18]){
+ for(const id of [0,1,2,3,4,5,8,9,10,11,12,13,14,15,16,17,18,19]){
   const w=sample(id),copy=await loadNBT(await gzipNBT(w,'schem',false))
   assert.equal(stateOf(copy),stateOf(w))
  }
@@ -25,6 +25,36 @@ vm.runInNewContext(files.map(f=>fs.readFileSync(__dirname+'/'+f,'utf8')).join('\
   assert.equal(restored.get([0,0,0]).count,1)
  }
  pair.remove(a.p);assert.equal(pair.signal(b),1)
+ const factory=sample(19),design13=factory.encode(),origin=key([-1,1,0])
+ assert.equal(throughput12(factory,60,null).crafts.length,0)
+ const run13=throughput12(factory,720,origin)
+ assert.equal(factory.encode(),design13)
+ assert.equal(run13.balanced,true)
+ assert.equal(run13.crafts.length,10)
+ assert.equal(run13.crafts.at(-1).t,669)
+ assert.equal(run13.crafts.at(-1).lost,0)
+ assert.equal(run13.crafts.at(-1).id,items.indexOf('gold_block'))
+ assert.equal(run13.rows.reduce((n,r)=>n+r.end,0),1)
+ for(const kind of ['schem',true,false]){
+  const copy=await loadNBT(await gzipNBT(factory,kind,false))
+  assert.equal([...copy.cells.values()].filter(b=>b.disabled===511).length,2)
+  const lever=[...copy.cells.values()].find(c=>c.t==='lever')
+  const result=throughput12(copy,720,key(lever.p))
+  assert.equal(result.crafts.length,10);assert.ok(result.balanced)
+  assert.equal(result.crafts.at(-1).id,items.indexOf('gold_block'))
+  assert.equal(result.crafts.at(-1).lost,0)
+  const allItems=new World()
+  for(let i=0;i<items.length;i+=27){
+   const inv=allItems.put([i/27,0,0],'barrel')
+   inventory(inv,inv.slots.map((_,j)=>i+j<items.length?stack(i+j,limitOf(i+j)):0))
+  }
+  assert.equal(stateOf(await loadNBT(await gzipNBT(allItems,kind,false))),stateOf(allItems))
+ }
+ const fail=sample(19)
+ inventory(fail.get([0,1,-2]),Array(27).fill(stack(1,64)))
+ const eject=throughput12(fail,720,origin)
+ assert.equal(eject.crafts.at(-1).lost,1);assert.ok(eject.balanced)
+ console.log('PASS gold factory 81 to 9 to 1, overflow, disabled masks, all '+items.length+' items and replay in all binary formats')
  const counter=sample(16)
  for(let i=15;i>=0;i--){
   counter.use(counter.get([-5,0,0]));for(let j=0;j<25;j++)counter.step()
@@ -92,6 +122,6 @@ vm.runInNewContext(files.map(f=>fs.readFileSync(__dirname+'/'+f,'utf8')).join('\
  assert.equal(result.get([1,0,0]).t,'oak_log')
  assert.equal(result.get([2,0,0]).t,'stone')
  assert.throws(()=>cleanState({axis:'x,other=bad'}))
- console.log('PASS Sponge v2 / v3, 17 builds, multibyte indices, multi-region Litematica, properties, collision and truncation checks')
+ console.log('PASS Sponge v2 / v3, 18 builds, multibyte indices, multi-region Litematica, properties, collision and truncation checks')
 })()
 `,{console,assert,structuredClone,TextEncoder,TextDecoder,Blob,Response,CompressionStream,DecompressionStream}).catch(e=>{console.error(e);process.exitCode=1})

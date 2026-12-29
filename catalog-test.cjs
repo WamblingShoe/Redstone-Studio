@@ -20,7 +20,7 @@ for(const [v,p] of profiles){
   assert.ok(w.put([i%32-16,Math.floor(i/1024),Math.floor(i/32)%32-16],t),t);i++
  }
  assert.equal(World.decode(w.encode()).encode(),w.encode(),v)
- for(let id=0;id<=18;id++)if(canSample(id,v)){
+ for(let id=0;id<=19;id++)if(canSample(id,v)){
   const a=sample(id,v)
   assert.equal(World.decode(a.encode()).cells.size,a.cells.size,v+' #'+id)
  }

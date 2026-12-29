@@ -31,8 +31,8 @@ function pick10(t){
 }
 function palette10(){
  const v=world.version,p=profiles.get(v),q=query10($('search9').value)
- const order=['use','erase',...coreKinds.slice(6),...coreKinds.slice(0,6)]
- if(q)order.push(...registry.ids.filter(extraKind))
+ const order=['use','erase',...coreKinds.slice(6,13),'crafter',...coreKinds.slice(13),...coreKinds.slice(0,6)]
+ if(q)order.push(...registry.ids.filter(t=>extraKind(t)&&t!=='crafter'))
  const matches=order.filter(t=>available(v,t)&&matches10(t,q))
  const palette=$('palette')
  palette.replaceChildren()
@@ -67,7 +67,7 @@ function catalog10(start=world.version,query=''){
   if(!p){stats.textContent='';return}
   const other=v!==world.version
   if(other){
-   const bad=[...new Set([...world.cells.values()].filter(b=>!available(v,b.t)).map(b=>b.t))]
+   const bad=[...new Set([...world.cells.values()].filter(b=>!available(v,b.t)||!stockAllowed13(v,b)).map(b=>b.t))]
    if(bad.length)actions.append(ui('small',tr('Incompatibles','Unsupported')+' · '+bad.slice(0,4).join(', ')+(bad.length>4?' …':'')))
    else actions.append(makeButton(tr('Cambiar a ','Switch to ')+v,()=>{$('modal').close();$('version').onchange({target:{value:v}})}))
    actions.append(makeButton(tr('Nuevo mundo vacío · ','New empty world · ')+v,()=>{
