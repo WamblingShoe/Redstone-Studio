@@ -81,7 +81,7 @@ function experiment(){
   if(goal&&(outs.length!==1||!/^[01]+$/.test(goal)||goal.length!==2**levers.length)){result.textContent=tr('Selecciona una salida y escribe un bit por combinación.','Select a single output and enter one bit per combination.');return}
   run.disabled=true;result.textContent=tr('Calculando en una copia…','Running in a copy…')
   const args=logic?[levers.map(b=>b.p),outs,+delay.value]:[input,outs,+start.value,+width.value,+span.value]
-  const worker=runningLab=new Worker('runner.js?v=12')
+  const worker=runningLab=new Worker('runner.js?v=12.1')
   worker.onerror=()=>{stopLab();run.disabled=false;result.textContent=tr('No se pudo ejecutar el ensayo.','Test could not run.')}
   worker.onmessage=e=>{
    stopLab();run.disabled=false
@@ -222,7 +222,7 @@ function localize9(){
  $('pick9').textContent=tr('Cuentagotas','Pick block')
  $('mark9').textContent=tr('Historial','History')
  $('multi9').textContent=tr('Editar','Edit')
- $('save9').textContent=tr('Guardado local','Local storage')
+ $('save9').textContent=tr('Guardado local','Local storage');status12()
  $('scope').title=tr('Ampliar y exportar','Expand and export')
  search9()
 }

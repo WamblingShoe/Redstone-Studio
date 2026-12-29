@@ -2,6 +2,12 @@
 
 Objetivo de Ángel: construir en un mundo 3D sin capas y probar mecanismos trasladables a Minecraft Java, sin componentes inventados. Trabajo autorizado en WamblingShoe/Redstone-Studio con GitHub Pages sobre main. Rama de seguridad archive/aurora-4.1, commit 5dd03df475e6b9b76cc57c0c4cd1167e2fc4e605. No sobrescribir guardados antiguos redstone.v1 ni rs.projects.v1. No publicar recursos del juego. El perfil predeterminado ahora es Java 26.4.1 (5141). No asegurar paridad sin comprobar en el juego.
 
+## Studio 12.1 · módulos y ensayos
+
+Base publicada 24edaae. Prueba en Chrome de Caudal a 400 ticks, galería y plano. Se incorpora Ensayar con copia temporal y restauración en memoria, protección del autoguardado al accionar los ejemplos, reinicio, Módulos con nueve plantillas, resumen de destinos, plano compacto con origen real y base, tabla legible y ahorro de trabajo en reposo. Se han añadido soportes de losa y escalera, losas dobles, paneles y barras. En el perfil 26.4.1 hay 411 tipos de taller de alcance desigual, 894 maquetas y 6 entradas técnicas.
+
+Pruebas locales con Node 24 en la raíz del proyecto. Ejecutar node check.cjs, node catalog-test.cjs, node mechanics-test.cjs, node transfer-test.cjs y node ui-test.cjs. Esta última compara 17 ejemplos paso a paso, ensayos, inserción de módulos y reposo con DOM simulado. transfer-test cubre 208 variantes de losa y escalera y tres formatos binarios. No hay verificación con un cliente Java. Mantener el límite de 32 × 24 × 32 mientras key use la codificación actual. Pendientes los modelos no simulados, mecánicas por versión y validar los diseños en Java.
+
 ## Studio 12 · integración
 
 Punto intermedio 4160498. Caudal usa un worker sobre una copia y mide flujos por inventario, ruta y objeto. Cofres dobles con dos mitades de 27, señal compartida y rutas de tolva. Clasificador triple por defecto para perfiles compatibles sin guardado. Probar con 450 ticks y palanca accionada dentro de Caudal. Salidas previstas 8, 7, 6 y 5. transfer-test.cjs verifica los 16 estados del contador y del medidor, ciclos de puerta, conservación, archivos y cofres dobles. Límites y controles en README.

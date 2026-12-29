@@ -6,11 +6,24 @@ A browser-based redstone prototyping tool with **Minecraft Java Edition 26.4.1**
 
 **Experimental simulation.** This is an independent approximation, not the Java Edition engine. Use a test world to verify timing-sensitive circuits. No affiliation with Mojang or Microsoft. All materials are original procedural drawings.
 
+## Try a storage system in one minute
+
+[Open the triple sorter](https://wamblingshoe.github.io/Redstone-Studio/?build=15&java=26.4.1) and choose **Throughput → Run test**. At the default 400 game ticks the four destination barrels should gain **8 iron, 7 gold, 6 diamonds and 5 stone**. The report counts the filter stock too. Click a destination to find it in 3D.
+
+En español, abre el [clasificador triple](https://wamblingshoe.github.io/Redstone-Studio/?build=15&java=26.4.1) y pulsa **Caudal → Ejecutar prueba**. Para verlo en directo, pulsa **Iniciar clasificación** en el inspector. Con **Plano** puedes introducir las coordenadas del mundo y marcar las piezas que ya has colocado.
+
+## Studio 12.1 · reusable circuits
+
+- **Sandbox** makes a temporary copy with independent edits and history. **Return** restores the starting tick, including pending events, inventories and probes. **Keep trial** applies it as one undoable edit. Temporary changes disappear on reload. Interacting with the controls of an unedited example leaves your autosave untouched. Structural edits in the normal editor still autosave.
+- **Modules** stores a whole circuit or a two-corner selection in this browser. Include supports and both halves of multipart blocks. Pick a template or saved module, choose the destination, rotate or mirror and place. Reuse the same module until you exit paste mode.
+- In the inspector, flip slabs and straight stairs to use their flat top as a wire support. Double slabs use two material units. Panes and bars connect to adjacent faces. [Wire support](https://minecraft.wiki/w/Redstone_Dust) and [vertical transmission](https://minecraft.wiki/w/Redstone_circuits/Transmission) are modeled approximately. Verify critical designs in game.
+- At rest the timeline can share unchanged snapshots without redrawing the entire scene. The UI test compares signals and encoded states against full stepping on every sample.
+
 ## Studio 12 · build and debug
 
 [Triple sorter](https://wamblingshoe.github.io/Redstone-Studio/?build=15&java=26.4.1) · [4-bit countdown](https://wamblingshoe.github.io/Redstone-Studio/?build=16&java=26.4.1) · [2×2 piston door](https://wamblingshoe.github.io/Redstone-Studio/?build=17&java=26.4.1) · [Signal meter](https://wamblingshoe.github.io/Redstone-Studio/?build=18&java=26.4.1)
 
-- Try **Throughput** in the triple sorter. Toggle the input in the test and run 450 ticks. The expected outputs are 8 iron, 7 gold, 6 diamonds and 5 overflow. Transfers run on a worker copy. Rates include idle time. Open the two CSV reports to distinguish items stored from transfers between cells.
+- Try **Throughput** in the triple sorter. Toggle the input in the test and run 400 ticks. The expected outputs are 8 iron, 7 gold, 6 diamonds and 5 overflow. Transfers run on a worker copy. Rates include idle time. Open the two CSV reports to distinguish items stored from transfers between cells.
 - Place two matching chests side by side facing the same way to create a double chest. Both halves share the comparator reading and the 54-slot editor.
 - **I** inspects without toggling. **G** draws dust or material paths. Hold Shift to flip the bend. **V** shows directions, probes and changes. **Changes** takes you back to a recorded event. **B** opens an assembly plan with your Java coordinates, a checklist and a CSV. Set the minimum corner first. The plan excludes the stone foundation and generated upper door halves. Build supports before powering.
 - Import via **Projects**. Structures, multi-region Litematica and Sponge v2/v3 .schem are supported for compatible builds within 32 × 24 × 32. Export .schem uses [Sponge v3](https://github.com/SpongePowered/Schematic-Specification/blob/master/versions/schematic-3.md). Occupied region collisions, entities, invalid inventories and unsupported states may prevent import. Model properties are retained when possible. Always keep your original file. These exports do not preserve arbitrary block entity data, biomes, scheduled events, world offsets or all state transformations.
@@ -22,7 +35,7 @@ A browser-based redstone prototyping tool with **Minecraft Java Edition 26.4.1**
 
 Use **Send diamond** to transfer one item to the chest. Try the pressure plate, iron door, wooden button, oxidized bulb and composter. In the rail demo, simulate a cart and toggle the lever. Select **Projects → Local textures** for an optional Java ZIP or version JAR you own. The browser reads PNG files locally and uses the first frame. The loader only handles standard block texture paths, with partial material matching and original art for unmatched faces. It ignores custom models, shaders and other assets. Reloading clears the pack. Try Cobalt to test a built-in 12-texture ZIP without selecting a local file. No file is uploaded or run.
 
-In Java 26.4.1 the editor lists 279 workbench types with different levels of support, 1,026 model-only IDs and 6 technical entries. The counts include variants and simple geometry such as straight stairs. Features include timed buttons, manual pressure plates, straight powered and detector rails, linked door halves, gates, trapdoors, chest and shulker inventories, dropper transfers into adjacent inventories, copper bulb states, manual daylight levels, notes, analog containers and approximate falling blocks. Tune a note once to enable audio. Front-facing dispensers track inventory and trigger timing. Entities, actual projectile emission, double chests, curved rails, full fluid physics, recipes and exact update order remain outside this model. Dropper slot selection uses a deterministic first transferable stack. Old single-cell doors from Studio 10 should be placed again for paired halves.
+In Java 26.4.1 the editor lists 411 workbench types with different levels of support, 894 model-only IDs and 6 technical entries. The counts include variants and simple geometry such as straight stairs. Features include timed buttons, manual pressure plates, straight powered and detector rails, linked door halves, gates, trapdoors, chest and shulker inventories, dropper transfers into adjacent inventories, copper bulb states, manual daylight levels, notes, analog containers and approximate falling blocks. Tune a note once to enable audio. Front-facing dispensers track inventory and trigger timing. Entities, actual projectile emission, curved rails, full fluid physics, recipes and exact update order remain outside this model. Dropper slot selection uses a deterministic first transferable stack. Old single-cell doors from Studio 10 should be placed again for paired halves.
 
 ## Studio 10 · Java block explorer
 
@@ -50,7 +63,7 @@ Try [stack sizes](https://wamblingshoe.github.io/Redstone-Studio/?build=12) to c
 
 ## Java profiles
 
-Select a release in the header. Each project keeps its profile in JSON and share links. Older unversioned designs open as 1.20.1. Incompatible changes are refused without removing blocks. All builds share an approximate simulation core. JSON and PNG are available for historical profiles. Structure and Litematic transfers require a known DataVersion. Model-only imports with custom properties or block entity data are rejected to prevent silent loss.
+Select a release in the header. Each project keeps its profile in JSON and share links. Older unversioned designs open as 1.20.1. Incompatible changes are refused without removing blocks. All builds share an approximate simulation core. JSON and PNG are available for historical profiles. Structure and Litematic transfers require a known DataVersion. Model-only imports with unsupported block entity data are rejected to prevent silent loss.
 
 Try [hopper transport](https://wamblingshoe.github.io/Redstone-Studio/?build=8&java=26.4.1) or [copper memory](https://wamblingshoe.github.io/Redstone-Studio/?build=9&java=26.4.1). Unlock the hopper to move stone from the top barrel to the side barrel. Select a container to edit the exact count. Hoppers push then pull one item with an eight-game-tick cooldown. R cycles through four sides and down. A rising input toggles the bulb. A comparator reads 15 while lit.
 
@@ -76,7 +89,7 @@ Choose Use, click a hopper or barrel, then Edit slots. Select a slot, item and q
 - **.litematic** — gzip NBT, version 6, subversion 1, data version matching the selected profile. Put the file in the instance's schematics directory. Load as a schematic, check orientation and rebuild in creative first.
 - **.nbt** — gzip Java structure. Load in a creative test world with a structure block. Unspecified positions are omitted. Include the optional foundation when the circuit needs ground support.
 - **.json** — native design. Use this to retain the editor's exact positions and settings.
-- Import accepts a single region, positive or negative extents, within 32 × 24 × 32, supported block states only. The reader bounds input size and rejects unsupported block types. Imported coordinates are centered in X/Z and start at Y 0. No entity, arbitrary block entity or scheduled tick preservation. The reader checks DataVersion against the registry. Barrels and hoppers keep exact slot positions for 28 plain item types with stack sizes 1, 16 or 64. The importer rejects unsupported item IDs and custom components. Schematic placement alone may not restore contents.
+- Import accepts one or more Litematica regions, positive or negative extents, within 32 × 24 × 32, supported block states only. The reader bounds input size and rejects unsupported block types. Imported coordinates are centered in X/Z and start at Y 0. No entity, arbitrary block entity or scheduled tick preservation. The reader checks DataVersion against the registry. Barrels and hoppers keep exact slot positions for 28 plain item types with stack sizes 1, 16 or 64. The importer rejects unsupported item IDs and custom components. Schematic placement alone may not restore contents.
 - A design at the 24-block height limit may become 25 blocks tall with a foundation. Disable the foundation for reimport. Retract pistons before exporting if you want to rebuild from rest.
 
 ## Current fidelity
@@ -92,7 +105,7 @@ The simulator recomputes power across a discrete grid. Pistons sample power sepa
 
 ## Verification
 
-Run `node mechanics-test.cjs`, `node check.cjs`, `node catalog-test.cjs` and `node ui-test.cjs` with Node 22+ for engine, file and input regression checks. Codec tests cover 120 compressed round trips, including sparse mixed inventories in four profiles. These are internal checks, not in-game certification. For reproducible parity reports include a native JSON, Java version, orientation, game tick and expected versus observed output.
+Run `node transfer-test.cjs`, `node mechanics-test.cjs`, `node check.cjs`, `node catalog-test.cjs` and `node ui-test.cjs` with Node 22+ for engine, file and input regression checks. Codec tests cover 120 compressed round trips, including sparse mixed inventories in four profiles. These are internal checks, not in-game certification. For reproducible parity reports include a native JSON, Java version, orientation, game tick and expected versus observed output.
 
 Try the [interactive quasi-connectivity lab](https://wamblingshoe.github.io/Redstone-Studio/?build=5). Toggle the lever, add the side stone, turn off the lever and remove the stone. The two traces show lever power and piston extension. Pause and step to inspect pending events.
 

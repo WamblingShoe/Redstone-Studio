@@ -208,3 +208,26 @@ header{flex-wrap:wrap}
  #qcText{max-width:180px;white-space:normal;max-height:42px;overflow:auto;line-height:1.2}
  #meter #qcAction{margin:0;width:auto}
 }
+
+/* Reports opened outside of the lab share its table styling. */
+#content>.scroll9,#content>div>.scroll9{overflow:auto;max-height:42dvh;margin:12px 0;border-radius:10px;border:1px solid var(--edge)}
+#content .scroll9 table{border-collapse:collapse;min-width:100%;font:13px ui-monospace,Consolas,monospace;text-align:left;background:#101926}
+#content .scroll9 :is(th,td){padding:9px 12px;white-space:nowrap;border-bottom:1px solid #233042}
+#content .scroll9 th{position:sticky;top:0;background:#1f3045;color:#bcd1e7;font:600 12px system-ui}
+#content .scroll9 td button{margin:0;padding:2px 8px;color:var(--teal)}
+#content .scroll9 tr:hover{background:#1c2a3e}
+.destinations12{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(204px,100%),1fr));gap:7px}
+.destinations12 button{display:grid;grid-template-columns:auto 1fr;gap:3px 8px;text-align:left;background:#142b31;color:var(--teal);white-space:normal;margin:0}
+.destinations12 canvas{width:37px;grid-row:span 2;align-self:center;image-rendering:pixelated}
+.destinations12 small{font-size:10px;letter-spacing:1px}
+.board12{margin-inline:auto}
+#sandbox12.trial12,#keep12{background:#44331e;color:#ffd88c;border-color:#78522e}
+#restart12{font-size:17px;padding:6px 10px}
+@media(min-width:781px) and (max-width:1350px){header #demo{display:none}header{gap:5px}header button,header select{padding:7px 8px}}
+@media(max-width:780px){header #demo{display:none}#restart12{font-size:13px}header button{padding-inline:6px}.destinations12{grid-template-columns:repeat(2,minmax(0,1fr))}.destinations12 canvas{display:none}.destinations12 button{display:block;font-size:12px}.destinations12 small{display:block;margin-top:3px}}
+
+.module12{position:relative;display:grid;min-width:0}
+.module12>button:first-child{width:100%;height:100%}
+.module12>button:nth-child(2){position:absolute;right:7px;top:7px;color:#ffabae;background:#151d2b;padding:4px 10px}
+.error12{color:#ffabb2}
+.error12:empty{display:none}

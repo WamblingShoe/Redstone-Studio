@@ -56,7 +56,7 @@ $('version').onchange=e=>{
   $('version').value=world.version
   return notice(tr('Incompatibles con Java ','Unsupported in Java ')+v+' · '+incompatible.join(', '))
  }
- before();world.version=v;if(!canSample(active,v))active=7;storeLocal('rs.version',v)
+ before();world.version=v;if(!canSample(active,v))active=7;if(!sandbox12)storeLocal('rs.version',v)
  choose('use');frames=[];index=0;record();save();language()
  notice('Java '+v+' · '+profile10(v))
 }
@@ -92,9 +92,11 @@ function placement(hit){
  if(!hit||!valid(hit.at)||hit.at[1]>cut||world.get(hit.at)||!kinds.includes(tool)||!available(world.version,tool))return null
  const f=switcher(tool)||torch(tool)?hit.d:4
  const b=fresh(hit.at,tool,flat(tool)?direction%4:orientable(tool)?direction:0,f,defaultN(tool))
+ if(slab(tool))b.props={type:hit.d===5?'top':'bottom'}
+ if(stairs(tool))b.props={half:hit.d===5?'top':'bottom'}
  if(door(tool)){
   const top=vec(b.p,4)
-  if(!valid(top)||top[1]>cut||world.get(top)||!full(world.near(b,5)?.t))return null
+  if(!valid(top)||top[1]>cut||world.get(top)||!supportsFace(world.near(b,5),4))return null
   b.n=2
  }
  return world.supported(b)||door(tool)?b:null
@@ -102,22 +104,28 @@ function placement(hit){
 function sampleState(){
  return {serial:world.serial,tick:world.tick,cells:structuredClone(world.cells)}
 }
-function record(){
- frames.length=index;frames.push(sampleState())
+let idleFrame12=null,idleTicks12=0
+function record(reuse){
+ if(!reuse){idleFrame12=null;idleTicks12=0}
+ frames.length=index;frames.push(reuse?{serial:world.serial,tick:world.tick,cells:reuse}:sampleState())
  if(frames.length>Math.min(129,Math.max(3,Math.floor(95000/Math.max(1,world.cells.size))))){frames.shift();index--}
 }
 function save(){
+ if(sandbox12){active=7;return}
  const previous=readLocal(SLOT),saved=storeLocal(SLOT,world.encode())
  if(saved&&typeof saveVersion==='function')saveVersion(previous)
  $('save9').textContent=saved?tr('✓ Guardado','✓ Saved'):tr('Sin guardar','Unsaved')
  active=7
  if(location.hash||location.search)try{history.replaceState(null,'',location.pathname)}catch{}
 }
-function commit(){
- world.prune();world.settle();record();save();refresh()
+function commit(action=false){
+ world.prune();world.settle();record()
+ if(!(action&&isExample12()))save()
+ refresh()
 }
 function before(){
- undo.push(world.encode());if(undo.length>48)undo.shift();redo=[];world.drops=[]
+ idleFrame12=null
+ undo.push(historyEntry12(world,active));if(undo.length>48)undo.shift();redo=[];world.drops=[]
 }
 function loadWorld(w,id=7,remember=false,reset=true){
  if(remember)before()
@@ -146,17 +154,41 @@ function loadWorld(w,id=7,remember=false,reset=true){
 }
 function restore(from,to){
  if(!from.length)return
- to.push(world.encode());loadWorld(World.decode(from.pop()),7,false,false);playing=false;save();refresh()
+ to.push(historyEntry12(world,active))
+ const entry=from.pop(),w=World.decode(entry.raw)
+ w.tutorial=entry.tutorial;w.qcDemo=entry.qcDemo
+ loadWorld(w,entry.id,false,false);playing=false
+ if(!isExample12())save()
+ refresh()
 }
 function state(p){const a=p&&world.get(p);return a?[a.t,a.d,a.n,a.on,a.power,a.extended,a.lit,a.locked,a.mask,a.count,a.slots?.join(','),a.high].join('/'):'air'}
 function rewind(i){
  if(!frames[i])return
- playing=false;index=i;const frame=frames[i];world.serial=frame.serial;world.tick=frame.tick;world.cells=structuredClone(frame.cells);world.base.clear();world.settle();aim=null;refresh()
+ idleFrame12=null;playing=false;index=i;const frame=frames[i];world.serial=frame.serial;world.tick=frame.tick;world.cells=structuredClone(frame.cells);world.base.clear();world.settle();aim=null;refresh()
+}
+// A resting circuit needs neither a full simulation pass nor a per-tick copy.
+// Edits, loads and timeline branches always record a fresh independent frame.
+function resting12(w){
+ if(w.moved.length||w.drops.length)return false
+ for(const b of w.cells.values()){
+  if(b.due||b.event||b.slide||b.busy>w.tick||b.burn>w.tick||b.ready>=w.tick||
+     b.retracted+2>w.tick||b.played+6>w.tick||b.fired+3>w.tick||
+     (b.fallAt&&b.p[1]>0))return false
+ }
+ return true
 }
 function tick(){
+ if(idleFrame12&&frames[index]===idleFrame12&&index===frames.length-1){
+  world.tick++;index++;record(idleFrame12.cells);idleFrame12=frames[index]
+  if(++idleTicks12===1&&trace12)dirty=true
+  $('clock').textContent='T '+world.tick
+  $('time').max=Math.max(1,index);$('time').value=index
+  if(idleTicks12<=65)scope()
+  return
+ }
  const old=state(watch)
  if(index+1<frames.length){let f=frames[++index];world.serial=f.serial;world.tick=f.tick;world.cells=structuredClone(f.cells);world.base.clear();world.settle()}
- else{world.step();index++;record();if(sound11)for(const b of world.cells.values())if(b.played===world.tick)playNote11(b.n)}
+ else{world.step();index++;record();if(resting12(world))idleFrame12=frames[index];if(sound11)for(const b of world.cells.values())if(b.played===world.tick)playNote11(b.n)}
  if(watch&&old!==state(watch)){playing=false;notice(tr('Cambio en tick ','Change at tick ')+world.tick)}
  if(world.drops.length){notice(tr('Piezas sin soporte: ','Unsupported parts: ')+world.drops.length);world.drops=[]}
  dirty=true
@@ -173,7 +205,7 @@ function playNote11(n){
 function use(b){
  if(!b)return
  if(interactive(b.t)){
-  before();world.use(b);if(b.t==='note_block'&&!world.near(b,4))playNote11(b.n);commit()
+  before();world.use(b);if(b.t==='note_block'&&!world.near(b,4))playNote11(b.n);commit(true)
  }
 }
 function edit(h,erase=false){
@@ -186,6 +218,9 @@ function edit(h,erase=false){
   if(h.b&&!inspect12)use(h.b)
   refresh()
  }else{
+  if(slab(tool)&&h.b?.t===tool&&!doubleSlab(h.b)&&h.d===(h.b.props?.type==='top'?5:4)){
+   before();h.b.props={...h.b.props,type:'double',waterlogged:'false'};selected=h.p;commit();return
+  }
   const b=placement(h)
   if(!b)return notice(tr('Posición ocupada, sin soporte o fuera del límite','Occupied, unsupported or out of bounds'))
   before();world.cells.set(key(b.p),b);if(chest(b.t))world.pairChest(b);if(door(b.t))world.put(vec(b.p,4),b.t,b.d,4,3);selected=b.p;commit()
@@ -214,7 +249,7 @@ function scope(){
  Array.from($('pins').children).forEach((el,i)=>el.textContent=legend[i])
 }
 function refresh(){
- dirty=true
+ dirty=true;status12()
  for(const el of $('palette').children)el.classList.toggle('active',el.dataset.type===tool&&!mode)
  $('demo').value=active
  $('play').textContent=playing?tr('Ⅱ Pausa','Ⅱ Pause'):tr('▶ Iniciar','▶ Run')
@@ -294,7 +329,7 @@ $('qcAction').onclick=()=>{
  before()
  if(a)world.remove(qcSide)
  else world.put(qcSide,'stone')
- commit()
+ commit(true)
 }
 const min11=t=>t==='target'||plate(t)||t?.endsWith('_cauldron')?1:0
 function hint11(t){
@@ -311,7 +346,8 @@ function hint11(t){
  if(t==='dropper')return tr('Envía al inventario frontal · 4 ticks','Transfers into facing inventory · 4 ticks')
  if(t==='dispenser')return tr('Inventario y pulso · sin entidades','Inventory and pulse · no entities')
  if(falling(t))return tr('Caída simplificada','Approximate gravity')
- if(stairs(t))return tr('R gira el tramo recto','R rotates straight steps')
+ if(stairs(t)||slab(t))return tr('La cara superior plana admite polvo. Cambia la mitad aquí.','A flat top supports dust. Change the half here.')
+ if(thinPanel(t))return tr('Conexión lateral automática','Automatic side connections')
  return ''
 }
 function diagnostics(){
@@ -353,6 +389,11 @@ function diagnostics(){
   if(t==='target')info.push(tr('Pulsa para simular una flecha','Click to simulate an arrow'))
  }
  $('detail').textContent=info.join(' · ')||(b?'minecraft:'+t:tr('Selecciona una pieza.','Select a part.'))
+ $('half12').hidden=!(slab(t)||stairs(t))
+ if(slab(t)||stairs(t)){
+  const side=b.props?.[slab(t)?'type':'half']||'bottom'
+  $('half12').textContent=(side==='top'?tr('Superior','Top'):side==='double'?tr('Doble','Double'):tr('Inferior','Bottom'))+'  ↕'
+ }
  $('use').hidden=!interactive(t)
  $('rotate').hidden=!orientable(t)||b.extended||paired(b)
  $('slots').hidden=!container(t)
@@ -413,13 +454,15 @@ function transform(mirror){
 }
 function trial(){
  if(!anchor||!clip)return false
- const proposed=new Set()
- for(let b of clip.data){
-  const q=add(b.p,anchor)
-  if(!available(world.version,b.t)||!valid(q)||world.get(q)||q[1]>cut)return false
-  if(full(b.t))proposed.add(key(q))
+ const proposed=new Map()
+ for(const b of clip.data){
+  const p=add(b.p,anchor)
+  if(!available(world.version,b.t)||!valid(p)||world.get(p)||p[1]>cut||proposed.has(key(p)))return false
+  proposed.set(key(p),{...b,p})
  }
- return clip.data.every(b=>door(b.t)&&b.n===2?full(world.get(vec(add(b.p,anchor),5))?.t)||proposed.has(key(vec(add(b.p,anchor),5))):!thin(b.t)||world.supported({...b,p:add(b.p,anchor)})||proposed.has(key(vec(add(b.p,anchor),opp(b.f)))))
+ const view=Object.create(world)
+ view.get=p=>proposed.get(key(p))||world.get(p)
+ return [...proposed.values()].every(b=>view.supported(b))
 }
 function stamp(){
  if(!trial())return
@@ -517,6 +560,21 @@ $('select').onclick=()=>begin(mode==='select'?'':'select')
 $('copy').onclick=()=>capture(false);$('cut').onclick=()=>capture(true);$('paste').onclick=()=>begin('paste')
 $('turn').onclick=()=>transform(false);$('mirror').onclick=()=>transform(true);$('place').onclick=stamp;$('cancel').onclick=()=>choose('use')
 $('undo').onclick=()=>restore(undo,redo);$('redo').onclick=()=>restore(redo,undo)
+$('half12').onclick=()=>{
+ const b=cur()
+ if(!b||!(stairs(b.t)||slab(b.t)))return
+ const field=slab(b.t)?'type':'half',side=b.props?.[field]||'bottom'
+ const next=side==='bottom'?'top':side==='top'&&slab(b.t)?'double':'bottom'
+ const old=b.props
+ b.props={...old,[field]:next}
+ if(next==='double')b.props.waterlogged='false'
+ const blocked=ALL.some(d=>{const c=world.near(b,d);return c&&!world.supported(c)})
+ b.props=old
+ if(blocked)return notice(tr('Retira primero las piezas apoyadas','Remove attached parts first'))
+ before();b.props={...old,[field]:next}
+ if(next==='double')b.props.waterlogged='false'
+ commit()
+}
 $('use').onclick=()=>use(cur())
 $('rotate').onclick=()=>{let b=cur();if(!b||b.extended)return;before();b.d=nextDir(b.d,b.t);if(world.mate(b))world.mate(b).d=b.d;b.seen=null;b.due=0;b.power=0;commit()}
 function quickStone(b){
@@ -599,7 +657,7 @@ $('help').onclick=()=>dialog(tr('Taller Java','Java workbench'),es?
 $('list').onclick=()=>{
  dialog(tr('Lista de materiales','Materials'),'<p>'+tr('Sin contar el suelo de piedra.','Stone floor excluded.')+'</p>')
  const counts={}
- for(const b of world.cells.values())if(b.t!=='piston_head')counts[b.t]=(counts[b.t]||0)+1
+ for(const b of world.cells.values())if(b.t!=='piston_head'&&!(door(b.t)&&b.n===3))counts[b.t]=(counts[b.t]||0)+(doubleSlab(b)?2:1)
  for(const [t,n] of Object.entries(counts).sort((a,b)=>b[1]-a[1]))row(label(t),n+' ×')
 }
 $('export').onclick=()=>{

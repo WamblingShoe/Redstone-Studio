@@ -68,15 +68,21 @@ function plan12(){
  left.append(nav,bar,scroll,ui('small',tr('↑ Norte −Z    ·    Este +X →    ·    tenue = soporte inferior','↑ North −Z    ·    East +X →    ·    faded = support below')))
  stage.append(left,detail)
  const header=line9(ui('span',tr('Esquina mínima en Java','Minimum corner in Java')),...origin.map((el,i)=>field9('XYZ'[i],el)),button('↓ CSV',exportPlan),button(tr('Tabla','Table'),()=>studioTab(3)))
- $('content').append(header,stage)
+ const floor=ui('p')
+ $('content').append(header,floor,stage)
  const map=new Map(parts.map((b,i)=>[key(b.p),i]))
  function draw(){
   const target=parts[current],y=target.p[1],loc=rel(target,base()),indices=groups.get(y)
   level.value=y
+  floor.textContent=lo[1]===0?tr('Prepara una base de piedra de ','Prepare a stone base of ')+size[0]+' × '+size[2]+tr(' bloques en Y = ',' blocks at Y = ')+(base()[1]-1)+'.':''
+  floor.hidden=!floor.textContent
   stats.textContent=done.size+' / '+parts.length+tr(' colocados',' placed')
   bar.value=done.size
   board.replaceChildren()
-  board.style.gridTemplateColumns='repeat('+size[0]+', minmax(32px,1fr))'
+  board.style.gridTemplateColumns='repeat('+size[0]+', minmax(0,1fr))'
+  board.style.width='min(100%, calc('+size[0]+' * clamp(30px, '+(45/size[2])+'dvh, 68px)))'
+  board.style.minWidth=(size[0]*30+10)+'px'
+  level.children && Array.from(level.children).forEach((opt,i)=>opt.textContent='Y '+(levels[i]-lo[1]+base()[1]))
   for(let z=lo[2];z<lo[2]+size[2];z++)for(let x=lo[0];x<lo[0]+size[0];x++){
    const p=[x,y,z],i=map.get(key(p)),b=parts[i],below=world.get([x,y-1,z])
    const tile=b?button('',()=>{current=i;draw()}):ui('div')
@@ -108,6 +114,7 @@ function contents12(b){
 }
 // Compare frames by coordinate, including removals and piston motion.
 function changes12(w,a,b){
+ if(a===b)return []
  const changes=[]
  const keys=new Set([...a.keys(),...b.keys()])
  for(const k of keys){
@@ -203,6 +210,10 @@ function endStroke12(){
  selected=freshPoints.at(-1);commit()
 }
 function setup12(){
+ $('sandbox12').onclick=()=>sandbox12?finish12(false):start12()
+ $('keep12').onclick=()=>finish12(true)
+ $('restart12').onclick=()=>{if(isExample12())loadWorld(sample(active,world.version),active,true)}
+ $('modules12').onclick=()=>modules12()
  const labels={
   storage12:['Caudal','Throughput'],map12:['Plano','Plan'],events12:['Cambios','Changes'],trace12:['Flujo','Flow'],brush12:['Trazar','Draw'],focus12:['Enfocar','Focus'],
   safe12:['Inspeccionar','Inspect'],gallery12:['Ejemplos','Examples']
@@ -317,19 +328,26 @@ function transport12(){
  const result=ui('div'),run=makeButton(tr('Ejecutar prueba','Run test'),()=>{
   if(!duration.checkValidity()||!+duration.value)return
   stopLab();result.textContent=tr('Calculando…','Running…')
-  const worker=runningLab=new Worker('runner.js?v=12')
+  const worker=runningLab=new Worker('runner.js?v=12.1')
   worker.onerror=()=>{stopLab();result.textContent=tr('No se pudo completar la prueba','Test failed')}
   worker.onmessage=e=>{
    stopLab()
    const {ticks,balanced,total,rows,routes}=e.data
    const headings=[tr('Inventario','Storage'),tr('Inicio','Start'),'↓','↑',tr('Fin','End'),tr('Bloqueo','Locked'),tr('Espera','Stalled'),tr('Cambio neto','Net change')]
+   rows.sort((a,b)=>Math.abs(b.end-b.start)-Math.abs(a.end-a.start))
    const report=[headings,...rows.map(r=>[label(r.t)+' · '+r.p.join(' '),r.start,r.in,r.out,r.end,r.locked,r.blocked,r.net.map((n,i)=>n?(n>0?'+':'')+n+' '+itemName(i):'').filter(Boolean).join(', ')])]
    const detail=[['A','B',tr('Objeto','Item'),'×',tr('Primero','First'),tr('Último','Last'),tr('Objetos/h','Items/h')],...routes.map(r=>[r.a.join(' '),r.b.join(' '),itemName(r.id),r.count,r.first,r.last,Math.round(r.count*72000/ticks)])]
    const summary=ui('div','','metrics12')
-   for(const [k,v] of [[tr('Objetos','Items'),total],[tr('Rutas','Routes'),routes.length],[tr('Tiempo','Time'),ticks/20+' s'],[tr('Balance','Balance'),balanced?'✓ OK':'⚠']]){
+   for(const [k,v] of [[tr('Objetos totales','Total items'),total],[tr('Rutas','Routes'),routes.length],[tr('Tiempo','Time'),ticks/20+' s'],[tr('Balance','Balance'),balanced?'✓ OK':'⚠']]){
     const cell=ui('div');cell.append(ui('strong',v),ui('small',k));summary.append(cell)
    }
-   result.replaceChildren(summary,ui('p',tr('↓ Recibidos · ↑ Enviados. Bloqueo y espera se miden en ticks. La espera cuenta tolvas con objetos listas para transferir que no pudieron vaciarse.','↓ Received · ↑ Sent. Lock and stall times in ticks. Stalled hoppers had items ready but could not unload.')),table9(report.slice(0,301),i=>locate(rows[i].p)),makeButton('↓ CSV',()=>csv9(report,'storage')))
+   const highlights=ui('div','','destinations12')
+   for(const r of rows.filter(r=>r.in>0&&!r.out&&r.t!=='hopper').slice(0,12)){
+    const card=makeButton('',()=>locate(r.p))
+    card.append(icon(r.t),ui('span',r.net.map((n,i)=>n>0?'+'+n+' '+itemName(i):'').filter(Boolean).join(', ')),ui('small',r.p.join(' ')+' · T+'+r.last))
+    highlights.append(card)
+   }
+   result.replaceChildren(summary,highlights,ui('p',tr('↓ Recibidos · ↑ Enviados. Bloqueo y espera se miden en ticks. La espera cuenta tolvas con objetos listas para transferir que no pudieron vaciarse.','↓ Received · ↑ Sent. Lock and stall times in ticks. Stalled hoppers had items ready but could not unload.')),table9(report.slice(0,301),i=>locate(rows[i].p)),makeButton('↓ CSV',()=>csv9(report,'storage')))
    if(routes.length)result.append(ui('p',tr('Rutas entre celdas. La tasa extrapola el intervalo completo a 20 t/s, incluidos los periodos sin entrada.','Routes between cells. Rates extrapolate the entire test at 20 t/s, including idle periods.')),table9(detail.slice(0,301)),makeButton('↓ CSV',()=>csv9(detail,'transfers')))
    else result.append(ui('p',tr('Sin transferencias. Comprueba las palancas, los filtros y la dirección de salida.','No moves. Check lever settings, filters and facing.')))
   }
@@ -337,4 +355,126 @@ function transport12(){
  })
  run.className='hot'
  root.append(ui('p',tr('La prueba usa una copia del circuito. Elige si quieres cambiar una palanca al inicio.','Runs on a copy of the circuit. Optionally flip one lever at the start.')),line9(field9('Ticks · 1–'+max,duration),lever,run),result)
+}
+
+let sandbox12=null
+const isExample12=()=>active!==6&&active!==7
+function status12(){
+ const trial=!!sandbox12,example=isExample12()
+ $('restart12').hidden=!example
+ $('restart12').title=tr('Reiniciar ejemplo','Reset example')
+ $('restart12').setAttribute('aria-label',$('restart12').title)
+ $('modules12').textContent=tr('Módulos','Modules')
+ $('sandbox12').textContent=trial?tr('↶ Volver','↶ Return'):tr('Ensayar','Sandbox')
+ $('sandbox12').title=trial?tr('Descartar ensayo y volver al instante inicial','Discard trial and restore the starting tick'):tr('Probar sobre una copia temporal','Experiment on a temporary copy')
+ $('keep12').hidden=!trial
+ $('keep12').textContent=tr('Aplicar ensayo','Keep trial')
+ $('sandbox12').classList.toggle('trial12',trial)
+ if(trial||example)$('save9').textContent=trial?tr('Ensayo temporal','Temporary'):tr('Ejemplo','Example')
+}
+function start12(){
+ if(sandbox12)return
+ sandbox12={world,undo,redo,frames,index,active,pins,watch,selected,clip,tool,direction,cut,center,zoom,pan,yaw,elev,playing,spin,trace12,status:$('save9').textContent}
+ world=Object.assign(new World(world.version),structuredClone(world))
+ pins=structuredClone(pins);clip=structuredClone(clip);pan=pan.slice();center=center.slice()
+ frames=[];index=0;record();undo=[];redo=[];playing=true;choose('use')
+ notice(tr('Ensayo temporal · Volver recupera el circuito original','Temporary trial · Return restores the original circuit'))
+}
+function finish12(keep){
+ if(!sandbox12)return
+ const orig=sandbox12
+ sandbox12=null;idleFrame12=null;aim=null
+ if(keep){
+  undo=orig.undo;undo.push(historyEntry12(orig.world,orig.active));if(undo.length>48)undo.shift()
+  redo=[];playing=false;save()
+ }else{
+  ;({world,undo,redo,frames,index,active,pins,watch,selected,clip,tool,direction,cut,center,zoom,pan,yaw,elev,playing,spin,trace12}=orig)
+  $('limit').value=cut
+  $('trace12').classList.toggle('active',trace12)
+  $('save9').textContent=orig.status
+ }
+ mode='';boxA=boxB=anchor=null;resetModes12();language();refresh()
+ notice(keep?tr('Ensayo aplicado','Trial applied'):tr('Restaurado el tick ','Restored tick ')+world.tick)
+}
+function historyEntry12(w,id){
+ return {raw:w.encode(),id,tutorial:w.tutorial,qcDemo:w.qcDemo}
+}
+
+// Reusable modules use the project codec and never store executable content.
+// Normalize to the build floor so the module is independent of its origin.
+function moduleWorld12(w,a,b){
+ const cells=[...w.cells.values()].filter(c=>!a||atBox(c.p,a,b))
+ if(!cells.length)throw Error('empty')
+ const lo=[0,1,2].map(i=>Math.min(...cells.map(c=>c.p[i])))
+ const out=new World(w.version)
+ out.tick=w.tick
+ for(const block of cells){
+  if(block.busy>w.tick||block.slide)throw Error('moving')
+  if(block.t==='piston_head'&&!piston(w.near(block,opp(block.d))?.t))throw Error('piston')
+  const c=structuredClone(block)
+  c.p=add(c.p,lo,-1);c.p[0]-=16;c.p[2]-=16
+  out.cells.set(key(c.p),c)
+ }
+ const decoded=World.decode(out.encode())
+ if(decoded.cells.size!==out.cells.size||[...out.cells].some(([k,c])=>decoded.cells.get(k)?.t!==c.t))throw Error('incomplete')
+ return decoded
+}
+function moduleClip12(w,version){
+ const cells=[...w.cells.values()]
+ if(!cells.length||cells.some(b=>!available(version,b.t)))throw Error('version')
+ const lo=[0,1,2].map(i=>Math.min(...cells.map(c=>c.p[i])))
+ const size=lo.map((n,i)=>Math.max(...cells.map(c=>c.p[i]))-n+1)
+ return {size,data:cells.map(b=>({...structuredClone(b),p:add(b.p,lo,-1)}))}
+}
+function insert12(w){
+ try{clip=moduleClip12(w,world.version)}catch{return notice(tr('Versión incompatible','Incompatible version'))}
+ $('modal').close();begin('paste')
+ const [dx,,dz]=clip.size
+ anchor=[-Math.floor(dx/2),0,-Math.floor(dz/2)]
+ if(!trial())anchor=null
+ refresh()
+ notice(tr('Elige destino · R gira · Pegar aquí confirma','Choose destination · R rotates · Place here confirms'))
+}
+function modules12(){
+ const slot='rs.modules.1'
+ let entries=[]
+ try{const x=JSON.parse(readLocal(slot));if(Array.isArray(x))entries=x}catch{}
+ const partial=mode==='select'&&boxA&&boxB
+ dialog(tr('Biblioteca de módulos','Module library'),'')
+ $('modal').classList.add('wide9','wide12')
+ const root=$('content'),grid=ui('div','','gallery12'),name=ui('input'),error=ui('p')
+ name.type='text';name.maxLength=50;name.placeholder=tr('Nombre del módulo','Module name')
+ error.className='error12'
+ const save=makeButton(partial?tr('Guardar selección','Save selection'):tr('Guardar montaje','Save build'),()=>{
+  if(!name.value.trim()){name.focus();return}
+  try{
+   const w=moduleWorld12(world,partial?boxA:null,boxB)
+   const record={name:name.value.trim().slice(0,50),data:w.encode()}
+   if(storeLocal(slot,JSON.stringify([record,...entries])))modules12()
+   else error.textContent=tr('Sin espacio local','Local storage full')
+  }catch{error.textContent=tr('Selecciona el mecanismo completo con sus soportes y espera a que termine el movimiento.','Include the complete assembly and supports, and wait until motion stops.')}
+ })
+ save.disabled=!world.cells.size;save.className='hot'
+ const select=makeButton(tr('Marcar dos esquinas','Mark two corners'),()=>{$('modal').close();begin('select')})
+ root.append(ui('p',tr('Guarda todo el circuito o marca dos esquinas en 3D. Pulsa una tarjeta para colocar una copia en el mundo actual. Se conservan las ranuras y la orientación.','Save the whole build or mark two corners in 3D. Pick a card to insert a copy in this world. Slots and orientation are retained.')),line9(name,save,select),error,grid)
+ function card(w,title,i){
+  const wrap=ui('div','','module12')
+  if(w){
+   const el=makeButton('',()=>insert12(w)),{size,parts}=layout12(w)
+   el.disabled=parts.some(c=>!available(world.version,c.t))
+   el.append(miniature12(w),ui('strong',title),ui('span',size.join(' × ')+' · '+parts.length+tr(' piezas',' parts')),ui('small',el.disabled?tr('Versión incompatible','Incompatible version'):i===undefined?tr('Insertar plantilla','Insert template'):tr('Insertar copia','Insert copy')))
+   wrap.append(el)
+  }else wrap.append(ui('p',title))
+  if(i!==undefined){
+   const remove=makeButton('×',()=>{
+    if(confirm(tr('¿Eliminar módulo? ','Delete module? ')+title)&&storeLocal(slot,JSON.stringify(entries.filter((_,k)=>k!==i))))modules12()
+   })
+   remove.title=tr('Eliminar módulo','Delete module');wrap.append(remove)
+  }
+  grid.append(wrap)
+ }
+ entries.forEach((v,i)=>{
+  try{card(World.decode(v.data),v.name,i)}catch{card(null,tr('Módulo incompatible','Incompatible module'),i)}
+ })
+ for(const id of [10,17,11,16,8,2,9,4,18])if(canSample(id,world.version))card(sample(id,world.version),demoNames12[id])
 }

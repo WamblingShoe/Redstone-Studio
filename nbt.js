@@ -62,6 +62,7 @@ function blockState(w,b){
  if(t==='cake')a.bites=String(n)
  if(t==='composter'||t==='water_cauldron'||t==='powder_snow_cauldron')a.level=String(n)
  if(t==='note_block'){a.note=String(n);a.powered=String(!!b.high)}
+ if(thinPanel(t))for(const side of SIDES)a[names[side]]=String(paneSide(w,b,side))
  if(stairs(t)||chest(t)||hatch(t))a.facing=names[d%4]
  if(hatch(t)){a.open=String(on);a.powered=String(!!b.high)}
  if(boxStore(t)||dispenser(t))a.facing=names[d]

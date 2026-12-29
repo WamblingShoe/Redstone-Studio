@@ -21,10 +21,25 @@ const boxStore=t=>t?.endsWith('shulker_box')
 const dispenser=t=>t==='dropper'||t==='dispenser'
 const falling=t=>['sand','red_sand','gravel','dragon_egg','anvil','chipped_anvil','damaged_anvil'].includes(t)||t?.endsWith('_concrete_powder')
 const stairs=t=>t?.endsWith('_stairs')
+const slab=t=>t?.endsWith('_slab')
+const thinPanel=t=>t?.endsWith('_pane')||t==='iron_bars'||t?.endsWith('_copper_bars')||t==='copper_bars'
+const doubleSlab=b=>slab(b?.t)&&b.props?.type==='double'
+const conductor=b=>bulk.has(b?.t)||doubleSlab(b)
+function supportsFace(b,d){
+ if(!b)return false
+ if(full(b.t)||doubleSlab(b))return true
+ if(slab(b.t))return d===(b.props?.type==='top'?4:5)
+ if(stairs(b.t))return d===b.d||d===(b.props?.half==='top'?4:5)
+ return false
+}
+function paneSide(w,b,d){
+ const other=w.near(b,d)
+ return !!(thinPanel(other?.t)||supportsFace(other,opp(d)))
+}
 const gauge=t=>t==='cake'?6:t==='composter'?8:t==='water_cauldron'||t==='powder_snow_cauldron'?3:t==='daylight_detector'||t==='light_weighted_pressure_plate'||t==='heavy_weighted_pressure_plate'?15:t==='note_block'?24:0
 const defaultN=t=>container(t)||gauge(t)?0:t==='target'?15:1
 const maxN=t=>gauge(t)||15
-const operated=t=>rail(t)||button(t)||plate(t)||bulb(t)||hatch(t)||container(t)||gauge(t)||stairs(t)||falling(t)||t==='lava_cauldron'||t==='cauldron'
+const operated=t=>slab(t)||thinPanel(t)||rail(t)||button(t)||plate(t)||bulb(t)||hatch(t)||container(t)||gauge(t)||stairs(t)||falling(t)||t==='lava_cauldron'||t==='cauldron'
 const interactive=t=>t==='detector_rail'||switcher(t)||wire(t)||diode(t)||t==='target'||plate(t)||hatch(t)&&!['iron_trapdoor','iron_door'].includes(t)||gauge(t)||t==='trapped_chest'
 const fixed=t=>door(t)||container(t)||['obsidian','crying_obsidian','bedrock','reinforced_deepslate','end_portal_frame','end_portal','nether_portal','spawner','trial_spawner','vault','barrier','structure_block','jigsaw','command_block','repeating_command_block','chain_command_block','end_gateway','ender_chest','enchanting_table','beacon','furnace','blast_furnace','smoker','brewing_stand','crafter','lectern','jukebox','decorated_pot'].includes(t)
 const source11=t=>t==='detector_rail'||plate(t)||t==='daylight_detector'||t==='trapped_chest'
@@ -141,10 +156,10 @@ class World{
  }
  supported(b){
   if(paired(b))return !!this.chestMate(b)
-  if(door(b.t)&&b.n>=2)return !!this.mate(b)&&(b.n===3||full(this.near(b,5)?.t))
+  if(door(b.t)&&b.n>=2)return !!this.mate(b)&&(b.n===3||supportsFace(this.near(b,5),4))
   if(!thin(b.t))return true
   const support=this.near(b,opp(b.f))
-  return (full(support?.t)||support?.t==='hopper'&&b.f===4&&!diode(b.t))&&!(torch(b.t)&&b.f===5)
+  return (supportsFace(support,b.f)||support?.t==='hopper'&&b.f===4&&!diode(b.t))&&!(torch(b.t)&&b.f===5)
  }
  remove(p){
   let b=this.get(p)
@@ -182,12 +197,13 @@ class World{
    const a=this.near(b,d),t=a?.t
    if(wire(t)||switcher(t)||source11(t)||torch(t)||t==='target'||t==='redstone_block'||diode(t)&&d%2===a.d%2||t==='observer'&&a.d===opp(d))mask|=1<<d
    if(wire(t))edges.push(a)
-   else if(full(t)&&!bulk.has(this.near(b,4)?.t)&&wire(this.near(a,4)?.t)){
+   else if((supportsFace(a,4)||t==='hopper')&&!conductor(this.near(b,4))&&wire(this.near(a,4)?.t)){
     mask|=1<<d;up|=1<<d;edges.push(this.near(a,4))
    }
-   if(!bulk.has(t)&&wire(this.get(vec(vec(b.p,d),5))?.t)){
+   if(!conductor(a)&&wire(this.get(vec(vec(b.p,d),5))?.t)){
     const low=this.get(vec(vec(b.p,d),5))
-    if(bulk.has(this.near(b,5)?.t)){edges.push(low);mask|=1<<d}
+    mask|=1<<d
+    if(conductor(this.near(b,5)))edges.push(low)
    }
   }
   if(mask)b.on=false
@@ -233,7 +249,7 @@ class World{
   const on=this.pistonInput(b)
   const signature=[key(b.p),b.d,...ALL.map(d=>{
    const a=this.near(b,d)
-   return a?[a.t,a.d,a.f,+a.on,a.power,a.mask,a.up,+a.lit,+a.extended,+a.locked,a.strong,a.weak].join('/'):'-'
+   return a?[a.t,a.d,a.f,+a.on,a.power,a.mask,a.up,a.props?.type,a.props?.half,a.paneMask,+a.lit,+a.extended,+a.locked,a.strong,a.weak].join('/'):'-'
   })].join('|')
   if(signature!==b.neighbors){
    b.neighbors=signature
@@ -248,6 +264,7 @@ class World{
   for(const a of this.base.values())a.strong=a.weak=0
   for(const b of this.cells.values()){
    b.strong=b.weak=0
+   if(thinPanel(b.t))b.paneMask=SIDES.reduce((mask,d)=>mask|(paneSide(this,b,d)?1<<d:0),0)
    if(paired(b)){
     const partner=this.chestMate(b)
     if(partner)b.sharedLevel=(b.count||partner.count)?1+Math.floor(14*(fullness(b)+fullness(partner))/3456):0
@@ -264,7 +281,7 @@ class World{
    const d=b.t==='detector_rail'?4:plate(b.t)||b.t==='trapped_chest'?5:switcher(b.t)?opp(b.f):torch(b.t)?4:diode(b.t)||b.t==='observer'?b.d:-1
    if(d<0)continue
    const a=this.near(b,d)
-   if(a&&bulk.has(a.t))a.strong=Math.max(a.strong,b.power)
+   if(conductor(a))a.strong=Math.max(a.strong,b.power)
   }
   const graph=new Map()
   for(let b of dust){
@@ -277,7 +294,7 @@ class World{
   }
   for(let b of dust)if(b.power)for(let d of ALL){
    const a=this.near(b,d)
-   if(bulk.has(a?.t))a.weak=Math.max(a.weak,this.emits(b,d))
+   if(conductor(a))a.weak=Math.max(a.weak,this.emits(b,d))
   }
   for(let b of this.cells.values()){
    if(b.t==='hopper')b.locked=!!this.max(b)
@@ -313,7 +330,7 @@ class World{
     if(wire(rear?.t))input=rear.power
     if(b.t==='comparator'){
      if(analog(rear)!==null)input=analog(rear)
-     else if(bulk.has(rear?.t)&&input<15){let c=this.near(rear,opp(b.d));if(analog(c)!==null)input=analog(c)}
+     else if(conductor(rear)&&input<15){let c=this.near(rear,opp(b.d));if(analog(c)!==null)input=analog(c)}
     }
     let side=0
     for(let d of [(b.d+1)%4,(b.d+3)%4]){
@@ -332,7 +349,7 @@ class World{
   }
   for(const b of this.cells.values())if(b.t==='observer'){
    const a=this.near(b,opp(b.d))
-   const state=a?[a.t,a.d,a.f,a.n,+a.on,a.power,a.mask,a.up,+a.lit,+a.extended,+a.locked,+!!a.high].join(','):'air'
+   const state=a?[a.t,a.d,a.f,a.n,+a.on,a.power,a.mask,a.up,a.props?.type,a.props?.half,a.paneMask,+a.lit,+a.extended,+a.locked,+!!a.high].join(','):'air'
    if(b.seen!==null&&state!==b.seen&&!b.due)this.schedule(b,2)
    b.seen=state
   }

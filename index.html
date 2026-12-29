@@ -3,11 +3,11 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Redstone Studio · Java Workbench</title>
 <meta name="description" content="Build in 3D, inspect redstone signals and export Java Edition layouts as Litematica or structure files.">
-<link rel="stylesheet" href="workbench.css?v=12">
+<link rel="stylesheet" href="workbench.css?v=12.1">
 </head>
 <body>
 <header><div class="brand"><svg viewBox="0 0 34 36" width="32" height="34"><path fill="#fa444f" d="M1 10 17 1 33 10 17 19Z"/><path fill="#ba243a" d="M1 12 16 21 16 35 1 26Z"/><path fill="#7e1b31" d="M18 21 33 12 33 26 18 35Z"/><path fill="#ffe4cf" d="M9 10 17 6 25 10 17 14Z"/></svg>Redstone <b>Studio</b></div>
-<select id="version" aria-label="Java Edition"></select><button id="gallery12"></button><select id="demo" aria-label="Circuit"></select>
+<select id="version" aria-label="Java Edition"></select><button id="gallery12"></button><select id="demo" aria-label="Circuit"></select><button id="restart12" hidden>↺</button><button id="sandbox12"></button><button id="keep12" hidden></button><button id="modules12"></button>
 <div class="spacer"></div><button id="lang">EN</button><button id="help">?</button><button id="files"></button><button id="share"></button><button class="hot" id="export"></button></header>
 <nav id="action9"><div id="lab9"><button id="navBtn0"><svg viewBox="0 0 24 24"><path d="M2 12h4l3-9 5 18 3-9h5"/></svg><span id="nav0"></span></button><button id="navBtn1"><svg viewBox="0 0 24 24"><path d="M3 18V6h6v12h6V6h6"/></svg><span id="nav1"></span></button><button id="navBtn2"><svg viewBox="0 0 24 24"><path d="M9 17a7 7 0 1 1 6-3l6 7M7 10l2 2 4-5"/></svg><span id="nav2"></span></button><button id="navBtn3"><svg viewBox="0 0 24 24"><path d="M3 4l6 2 6-2 6 2v14l-6-2-6 2-6-2ZM9 6v14M15 4v14"/></svg><span id="nav3"></span></button><button id="navBtn4"><svg viewBox="0 0 24 24"><path d="M3 7l9-5 9 5v10l-9 5-9-5ZM3 7l9 5 9-5M12 12v10"/></svg><span id="nav4"></span></button><button id="navBtn5"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18M7 3v6M16 9v6M9 15v6"/></svg><span id="nav5"></span></button></div>
 <div class="spacer"></div><button id="storage12"></button><button id="events12"></button><button id="map12"></button><span id="save9"></span><button id="mark9"></button><button id="pick9"></button><select id="views9" aria-label="Camera"></select></nav>
@@ -23,7 +23,7 @@
 <h2 id="part"></h2><code id="coords"></code><div id="bars"></div>
 <div id="detail"></div>
 <div id="lesson" hidden><div id="qcText"></div><button id="qcAction"></button></div>
-<div class="row"><button id="use"></button><button id="rotate"></button></div>
+<div class="row"><button id="use"></button><button id="rotate"></button></div><button id="half12" hidden></button>
 <button id="slots" hidden></button><input id="exact" type="number" aria-label="Items" min="0" max="1728" step="1" hidden>
 <label id="amountWrap" hidden><span id="amountLabel"></span><input id="amount" type="range" min="0" max="15"></label>
 <div class="group"><small id="sig"></small><canvas id="scope" width="408" height="162"></canvas>
@@ -35,6 +35,6 @@
 <code id="clock"></code><input type="range" id="time" min="0" max="128" value="0" aria-label="Timeline"><code id="total"></code><a href="https://github.com/WamblingShoe/Redstone-Studio" target="_blank" rel="noopener">☆ GitHub</a></footer>
 <dialog id="modal"><div class="row"><h2 id="title"></h2><button id="close">×</button></div><div id="content"></div></dialog>
 <input hidden id="upload" type="file" accept=".json,.litematic,.nbt,.schem">
-<script src="registry.js?v=12"></script><script src="catalog.js?v=12"></script><script src="sim.js?v=12"></script><script src="nbt.js?v=12"></script><script src="textures.js?v=12"></script><script src="voxel.js?v=12"></script><script src="bench.js?v=12"></script><script src="workbench.js?v=12"></script>
-<script src="lab.js?v=12"></script><script src="tools.js?v=12"></script>
+<script src="registry.js?v=12.1"></script><script src="catalog.js?v=12.1"></script><script src="sim.js?v=12.1"></script><script src="nbt.js?v=12.1"></script><script src="textures.js?v=12.1"></script><script src="voxel.js?v=12.1"></script><script src="bench.js?v=12.1"></script><script src="workbench.js?v=12.1"></script>
+<script src="lab.js?v=12.1"></script><script src="tools.js?v=12.1"></script>
 </body></html>

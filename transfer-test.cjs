@@ -55,6 +55,34 @@ vm.runInNewContext(files.map(f=>fs.readFileSync(__dirname+'/'+f,'utf8')).join('\
  assert.equal(wood.get([-1,0,0]).props.axis,'x')
  for(const kind of ['schem',true,false])assert.equal((await loadNBT(await gzipNBT(wood,kind,false))).get([-1,0,0]).props.axis,'x')
  for(const BlockData of [[],[0],[0,2],[0,1,1],[128,128,128,128,128,0]])assert.throws(()=>fromSchematic({...v2,BlockData}))
+ const supportTypes=[...profiles.get(latest).blocks].filter(t=>slab(t)||stairs(t))
+ for(const t of supportTypes){
+  const w=new World(),support=w.put([0,0,0],t),top=w.put([0,1,0],'redstone_wire'),bottom=w.put([-1,0,0],'redstone_wire')
+  assert.equal(w.supported(top),false,t)
+  support.props=slab(t)?{type:'top'}:{half:'top'}
+  assert.equal(w.supported(top),true,t)
+  const lever=w.put([-2,0,0],'lever')
+  w.use(lever);assert.equal(top.power,14,t)
+  w.use(lever);w.put([0,2,0],'redstone_block');w.settle()
+  assert.equal(bottom.power,0,t)
+  if(slab(t)){
+   support.props.type='double';w.settle()
+   assert.equal(bottom.power,14,t);assert.equal(bill(w)[0][1],2)
+  }
+  assert.equal(World.decode(w.encode()).get([0,0,0]).props[slab(t)?'type':'half'],slab(t)?'double':'top')
+ }
+ const faces=new World()
+ faces.put([-1,0,0],'oak_slab').props={type:'top'}
+ faces.put([-1,1,0],'redstone_wire')
+ faces.put([0,0,0],'oak_stairs').props={half:'top'}
+ faces.put([1,0,0],'glass_pane');faces.put([2,0,0],'glass_pane');faces.settle()
+ assert.equal(blockState(faces,faces.get([1,0,0])).Properties.east,'true')
+ for(const kind of ['schem',true,false]){
+  const copy=await loadNBT(await gzipNBT(faces,kind,false))
+  assert.equal([...copy.cells.values()].find(c=>slab(c.t)).props.type,'top')
+  assert.equal([...copy.cells.values()].find(c=>stairs(c.t)).props.half,'top')
+ }
+ console.log('PASS',supportTypes.length,'stair and slab supports, one-way wire, double slabs, pane links and three binary formats')
  const data=parseNBT(binaryNBT(schematic(wood,true,false))),r=data.Regions.Circuit
  data.Regions.B=structuredClone(r)
  assert.throws(()=>fromSchematic(data),/Collision/)

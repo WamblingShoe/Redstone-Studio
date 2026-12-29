@@ -269,7 +269,10 @@ function drawBlock(b,p=b.p){
   const upside=b.props?.half==='top';box(top(upside?.75:.25),[1,.5,1],t);box(vec(top(upside?.25:.75),d,.25),axis(d,1,.5,.5),t)
  }else if(t.endsWith('_slab'))box(top(b.props?.type==='top'?.75:b.props?.type==='double'?.5:.25),[1,b.props?.type==='double'?1:.5,1],t)
  else if(/_carpet$|_pressure_plate$|rail$/.test(t))box(vec(p,5,.46),[1,.08,1],t)
- else if(/_pane$|_door$|^iron_bars$/.test(t))box(p,[1,1,.14],t)
+ else if(thinPanel(t)){
+  box(p,[.125,1,.125],t)
+  for(const k of SIDES)if(paneSide(world,b,k))box(vec(p,k,.28125),axis(k,.125,1,.4375),t)
+ }
  else if(t.endsWith('_fence')||t.endsWith('_wall')){
   const w=t.endsWith('_fence')?.28:.5
   box(p,[w,1,w],t)
