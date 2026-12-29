@@ -50,6 +50,13 @@ vm.runInNewContext(files.map(f=>fs.readFileSync(__dirname+'/'+f,'utf8')).join('\
   }
   assert.equal(stateOf(await loadNBT(await gzipNBT(allItems,kind,false))),stateOf(allItems))
  }
+ const custom=throughput12(factory,1368,origin,{key:key([0,2,0]),id:23,n:162})
+ assert.equal(custom.crafts.length,20)
+ assert.equal(custom.crafts.filter(c=>items[c.id]==='iron_block').length,2)
+ assert.equal(custom.balanced,true)
+ assert.equal(factory.encode(),design13)
+ assert.throws(()=>throughput12(factory,60,null,{key:key([0,2,0]),id:19,n:28}))
+ assert.throws(()=>throughput12(factory,60,null,{key:key([0,0,0]),id:22,n:1}))
  const fail=sample(19)
  inventory(fail.get([0,1,-2]),Array(27).fill(stack(1,64)))
  const eject=throughput12(fail,720,origin)

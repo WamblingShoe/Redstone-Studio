@@ -6,6 +6,10 @@ A browser-based redstone prototyping tool with **Minecraft Java Edition 26.4.1**
 
 **Experimental simulation.** This is an independent approximation, not the Java Edition engine. Use a test world to verify timing-sensitive circuits. No affiliation with Mojang or Microsoft. All materials are original procedural drawings.
 
+## Studio 13.1 · test different input loads
+
+In **Throughput**, expand **Try a different load**. Pick a single inventory, an item and a quantity. The test replaces its contents in a temporary copy. Paired chests and crafting grids are excluded. In the [compactor](https://wamblingshoe.github.io/Redstone-Studio/?build=19&java=26.4.1), try 80, 81 and 243 gold nuggets, or 162 iron nuggets. Start from the untouched design to reproduce the included tests.
+
 ## Studio 13 · automatic crafting
 
 [Open the gold compactor](https://wamblingshoe.github.io/Redstone-Studio/?build=19&java=26.4.1) · [Blank Java 1.21 workspace](https://wamblingshoe.github.io/Redstone-Studio/?build=6&java=1.21)

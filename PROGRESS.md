@@ -2,6 +2,10 @@
 
 Objetivo de Ángel: construir en un mundo 3D sin capas y probar mecanismos trasladables a Minecraft Java, sin componentes inventados. Trabajo autorizado en WamblingShoe/Redstone-Studio con GitHub Pages sobre main. Rama de seguridad archive/aurora-4.1, commit 5dd03df475e6b9b76cc57c0c4cd1167e2fc4e605. No sobrescribir guardados antiguos redstone.v1 ni rs.projects.v1. No publicar recursos del juego. El perfil predeterminado ahora es Java 26.4.1 (5141). No asegurar paridad sin comprobar en el juego.
 
+## Studio 13.1 · cargas de prueba
+
+Studio 13 publicado en fbb77f4 y probado en Chrome. El informe mostró T+669 sin pérdidas y se revisó el borrador de receta. Caudal ahora ofrece Probar otra carga en cualquier diseño con un inventario compatible. Se sustituye un único inventario en la copia de trabajo. Los cofres dobles y fabricadores quedan fuera de esta sustitución. En el ejemplo 19, probar 80, 81 o 243 pepitas de oro y 162 de hierro. Las pruebas cubren también 82 pepitas y comprueban los sobrantes. La cronología ajusta el ancho y la altura de las tarjetas. Los resultados son del simulador.
+
 ## Studio 13 · fabricación automática
 
 Base c2231bb. Ejemplo 19 en ?build=19&java=26.4.1 y en Módulos. Abrir Caudal y ejecutar con la palanca inicial y 720 ticks. Se esperan nueve lingotes y un bloque almacenado. La tolva intermedia separa los dos fabricadores para evitar activaciones cruzadas. Último lingote T+655 y bloque T+669 en la simulación. A y B abren la cuadrícula editable. Dos fabricadores auxiliares con máscara 511 sirven de referencia de señal 9. El autoguardado se activa con los cambios estructurales. Usar Ensayar para editar de forma temporal.

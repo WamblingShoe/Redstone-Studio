@@ -32,6 +32,25 @@ const advance=(w,n)=>{while(n--)w.step()}
  assert.ok(!new World('1.20.1').put([0,0,0],'crafter'))
  console.log('PASS '+craftRules.length+' crafting rules, four-tick pulses, pending JSON, slot distribution and version guards')
 }
+{
+ const {items,units,canSample,key}=require('./sim')
+ let count=0
+ for(const [v] of profiles)if(canSample(19,v)){
+  const w=sample(19,v)
+  assert.equal(World.decode(w.encode()).cells.size,w.cells.size);count++
+ }
+ for(const name of ['gold','iron'])for(const n of [80,81,82,162,243]){
+  const w=sample(19),src=w.get([0,2,0]),id=items.indexOf(name+'_nugget')
+  inventory(src,src.slots.map((_,i)=>stack(id,Math.min(64,Math.max(0,n-64*i)))))
+  w.use(w.get([-1,1,0]));advance(w,8*n+72)
+  const dest=w.get([0,1,-2])
+  assert.equal(dest.count,Math.floor(n/81))
+  if(dest.count)assert.equal(dest.slots[0],stack(items.indexOf(name+'_block'),dest.count))
+  assert.equal(w.get([0,0,0]).count,n%9)
+  assert.equal(w.get([0,0,-2]).count,Math.floor(n/9)%9)
+ }
+ console.log('PASS '+count+' factory profiles and 10 gold or iron loads with remainders')
+}
 const types=[...profiles.get(latest).blocks]
 for(const t of types.filter(extraKind)){
  const w=new World()

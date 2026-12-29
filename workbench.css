@@ -259,9 +259,19 @@ header{flex-wrap:wrap}
 #line13 button{display:flex;align-items:center;justify-content:center;flex:1;gap:6px;font:11px ui-monospace,monospace;padding:6px;color:#ffe1a0;white-space:nowrap}
 #line13 span{display:grid;grid-template-columns:repeat(3,6px);gap:1px}
 #line13 i{width:6px;height:6px;border-radius:1px}
-.track13{display:flex;gap:5px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:thin}
+.track13{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:5px;max-height:210px;overflow:auto;padding:2px 0 6px;scrollbar-width:thin}
 .track13 button{display:grid;gap:5px;padding:8px 12px;text-align:left;background:#121b29;border-top:2px solid #d7ac59}
 .track13 button.loss13{border-color:#fa8078;color:#ffc2ac}
 .track13 button span{font:12px monospace;color:#acbdd2}
-.track13 button b{font-size:12px;white-space:nowrap}
+.track13 button b{font-size:12px;white-space:normal;color:inherit;overflow-wrap:anywhere}
+.track13 button{margin:0;align-content:start}
+.track13 button:hover{border-color:#f6cb74;background:#242d3e}
+#line13 b{color:inherit}
+.load13{margin-block:10px;padding:10px 12px;background:#172536;border:1px solid #293d51;border-radius:8px}
+.load13 summary{cursor:pointer;color:var(--teal);font-size:13px;font-weight:600}
+.load13 .fields9{flex-wrap:wrap;margin-top:8px}
+.load13 select{flex:auto;min-width:110px}
+.load13 label{white-space:nowrap}
+#modal .load13 p{margin:6px 0 0;font-size:12px}
+@media(max-width:480px){.load13 select{width:100%}.track13{grid-template-columns:1fr 1fr}}
 @media(max-width:780px){#line13{margin:0}#line13 button b{display:none}}

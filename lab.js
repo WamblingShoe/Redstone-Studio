@@ -121,11 +121,17 @@ function batch(source,a,b,action,t,from,dir,copies,gap){
 }
 
 // Measure transfers on an isolated copy. A move is one item across one edge.
-function throughput12(source,ticks,release){
+function throughput12(source,ticks,release,load=null){
  if(!Number.isInteger(ticks)||ticks<1||ticks>2400||source.cells.size*ticks>600000)throw Error('budget')
  const w=forkWorld(source),byKey=new Map(),edges=new Map()
  const counts=()=>items.map(()=>0)
  const total=counts(),final=counts(),delta=counts(),crafts=[]
+ if(load){
+  const b=w.cells.get(load.key),{id,n}=load
+  if(!b||!container(b.t)||crafter(b.t)||paired(b)||!Number.isInteger(id)||!items[id]||!itemAllowed13(w.version,id)||!Number.isInteger(n)||n<0||n>b.slots.length*limitOf(id))throw Error('load')
+  inventory(b,b.slots.map((_,i)=>stack(id,Math.max(0,Math.min(limitOf(id),n-i*limitOf(id))))))
+  w.settle()
+ }
  for(const b of w.cells.values()){
   if(!container(b.t))continue
   byKey.set(key(b.p),{p:b.p,t:b.t,start:b.count,in:0,out:0,locked:0,blocked:0,first:null,last:null,net:counts(),spent:0,made:0,lost:0})

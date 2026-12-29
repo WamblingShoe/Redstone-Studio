@@ -331,10 +331,37 @@ function transport12(){
  }
  const list=cells.filter(b=>b.t==='lever'),duration=numeric(Math.min(world.tutorial===19?720:400,max),1,max)
  const lever=select9([['-',tr('Sin cambios','No changes')],...list.map(b=>[key(b.p),tr('Accionar ','Toggle ')+b.p.join(' ')])],(world.tutorial===19||world.tutorial===15||world.tutorial===10||world.tutorial===8)&&list[0]?.on?key(list[0].p):'-')
+ const settings=ui('details','','load13'),factory=world.tutorial===19
+ const sources=cells.filter(b=>container(b.t)&&!crafter(b.t)&&!paired(b)).sort((a,b)=>b.count-a.count)
+ const source=select9([['-',tr('Usar contenido actual','Keep original contents')],...sources.map(b=>[key(b.p),label(b.t)+' · '+b.p.join(' ')])],'-')
+ const product=select9(items.flatMap((s,id)=>itemAllowed13(world.version,id)?[[id,itemName(id)]]:[]).sort((a,b)=>a[1].localeCompare(b[1])),factory?22:0)
+ const quantity=numeric(factory?81:64,0,1728)
+ source.setAttribute('aria-label',tr('Inventario de prueba','Test inventory'))
+ product.setAttribute('aria-label',tr('Objeto de prueba','Test item'))
+ settings.append(ui('summary',tr('Probar otra carga','Try a different load')),line9(source,product,field9(tr('Cantidad','Count'),quantity)),ui('p',tr('Se sustituye el contenido de un inventario solo en la copia.','Replaces one inventory only in the test copy.')))
+ const presets=ui('div','','fields9')
+ if(factory&&world.get([0,2,0])?.t==='barrel'){
+  for(const [id,n,name] of [[22,80,tr('Oro · 80','Gold · 80')],[22,81,tr('Oro · 81','Gold · 81')],[22,243,tr('Oro · 243','Gold · 243')],[23,162,tr('Hierro · 162','Iron · 162')]]){
+   presets.append(makeButton(name,()=>{
+    source.value=String(key([0,2,0]));product.value=String(id);quantity.value=n
+    update();duration.value=Math.min(max,n*8+72)
+   }))
+  }
+  settings.append(presets)
+ }
+ function update(){
+  const target=source.value==='-'?null:world.cells.get(+source.value)
+  product.disabled=quantity.disabled=!target
+  if(target)quantity.max=target.slots.length*limitOf(+product.value)
+  result.replaceChildren()
+  stopLab()
+ }
  const result=ui('div'),run=makeButton(tr('Ejecutar prueba','Run test'),()=>{
-  if(!duration.checkValidity()||!+duration.value)return
+  if(!duration.checkValidity()||!+duration.value){duration.reportValidity();return}
+  if(!quantity.disabled&&(!quantity.checkValidity()||quantity.value==='')){quantity.reportValidity();return}
+  const load=source.value==='-'?null:{key:+source.value,id:+product.value,n:+quantity.value}
   stopLab();result.textContent=tr('Calculando…','Running…')
-  const worker=runningLab=new Worker('runner.js?v=13')
+  const worker=runningLab=new Worker('runner.js?v=13.1')
   worker.onerror=()=>{stopLab();result.textContent=tr('No se pudo completar la prueba','Test failed')}
   worker.onmessage=e=>{
    stopLab()
@@ -374,10 +401,13 @@ function transport12(){
    if(routes.length)result.append(ui('p',tr('Rutas entre celdas. La tasa extrapola el intervalo completo a 20 t/s, incluidos los periodos sin entrada.','Routes between cells. Rates extrapolate the entire test at 20 t/s, including idle periods.')),table9(detail.slice(0,301)),makeButton('↓ CSV',()=>csv9(detail,'transfers')))
    else result.append(ui('p',tr('Sin transferencias. Comprueba las palancas, los filtros y la dirección de salida.','No moves. Check lever settings, filters and facing.')))
   }
-  worker.postMessage({transport:true,args:[+duration.value,lever.value==='-'?null:+lever.value],version:world.version,cells:world.cells,serial:world.serial,tick:world.tick})
+  worker.postMessage({transport:true,args:[+duration.value,lever.value==='-'?null:+lever.value,load],version:world.version,cells:world.cells,serial:world.serial,tick:world.tick})
  })
  run.className='hot'
- root.append(ui('p',tr('La prueba usa una copia del circuito. Elige si quieres cambiar una palanca al inicio.','Runs on a copy of the circuit. Optionally flip one lever at the start.')),line9(field9('Ticks · 1–'+max,duration),lever,run),result)
+ quantity.required=true
+ for(const field of [source,product,quantity,duration,lever])field.oninput=update
+ update()
+ root.append(ui('p',tr('La prueba usa una copia del circuito. Elige si quieres cambiar una palanca al inicio.','Runs on a copy of the circuit. Optionally flip one lever at the start.')),settings,line9(field9('Ticks · 1–'+max,duration),lever,run),result)
 }
 
 let sandbox12=null
@@ -559,7 +589,10 @@ function craftEditor13(b){
   }))
   const dest=world.near(b,b.d)
   preview.replaceChildren(ui('small',tr('Salida · ','Output · ')+dirs()[b.d]),ui('strong',r?r.amount+' × '+itemName(r.id):tr('Sin receta reconocida','No matching recipe')))
-  if(r)preview.append(ui('span',Math.min(...slots.filter(Boolean).map(units))+tr(' pulsos con estos ingredientes',' pulses with these ingredients')))
+  if(r){
+   const pulses=Math.min(...slots.filter(Boolean).map(units))
+   preview.append(ui('span',pulses+(pulses===1?tr(' pulso con estos ingredientes',' pulse with these ingredients'):tr(' pulsos con estos ingredientes',' pulses with these ingredients'))))
+  }
   const ok=container(dest?.t)&&(!r||world.stores(dest).some(target=>insertion(target,r.id)>=0))
   preview.append(ui('span',ok?'→ '+label(dest.t)+' · '+dest.p.join(' '):tr('⚠ Sin espacio de salida. Se expulsarán objetos.','⚠ No storage space. Output will be ejected.')))
  }
