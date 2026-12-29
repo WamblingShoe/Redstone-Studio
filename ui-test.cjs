@@ -3,7 +3,7 @@ const noop=()=>{},ctx=new Proxy({createRadialGradient:()=>({addColorStop:noop})}
 function element(){return {value:'',checkValidity:()=>true,setAttribute:noop,showModal(){this.open=true},close(){this.open=false},getContext:()=>ctx,children:[],dataset:{},style:{},classList:{add:noop,toggle:noop,remove:noop},getBoundingClientRect:()=>({width:980,height:700,left:0,top:0}),append(...a){this.children.push(...a)},replaceChildren(...a){this.children=a;this.lastChild=a.at(-1)},setPointerCapture:noop,click(){this.onclick?.()},set innerHTML(s){this.children=[]}}}
 const els={}
 let env={TextDecoder,assert,console,structuredClone,TextEncoder,URLSearchParams,Option:function(){},localStorage:{getItem:()=>null,setItem:noop},navigator:{language:'es'},document:{documentElement:{},getElementById:id=>els[id]??=element(),createElement:element},window:{},location:{hash:'',search:''},devicePixelRatio:1,requestAnimationFrame:noop,clearTimeout:noop,setTimeout:noop}
-vm.runInNewContext(['registry.js','sim.js','catalog.js','nbt.js','textures.js','voxel.js','workbench.js','lab.js','tools.js'].map(x=>fs.readFileSync(__dirname+'/'+x,'utf8')).join('\n;\n')+`
+vm.runInNewContext(['registry.js','sim.js','catalog.js','nbt.js','textures.js','voxel.js','bench.js','workbench.js','lab.js','tools.js'].map(x=>fs.readFileSync(__dirname+'/'+x,'utf8')).join('\n;\n')+`
 for(let i=0;i<7;i++){
  loadWorld(sample(i),i)
  for(let j=0;j<20;j++)tick()
@@ -126,6 +126,17 @@ assert.equal(bill(world)[0][1],1)
 world.use(world.get([0,1,0]));assert.ok(world.get([0,0,0]).on)
 packPanel();$('modal').close()
 console.log('PASS: catalog, search, place, history filters, technical icons, legacy export and hotkeys')
+loadWorld(sample(15),15)
+const unchanged=world.encode()
+gallery12();assert.equal(unchanged,world.encode());$('modal').close()
+plan12();$('modal').close()
+$('qcAction').click();tick();journal12();$('modal').close()
+$('trace12').click();scene()
+$('safe12').click();assert.ok(inspect12)
+loadWorld(new World(),6);choose('redstone_wire');$('brush12').click()
+stroke12=path12(world,[-3,0,-1],[2,0,3],tool);endStroke12();assert.equal(world.cells.size,10)
+$('undo').click();assert.equal(world.cells.size,0)
+console.log('PASS: gallery isolation, assembly map, journal, trace overlay and single undo stroke')
 console.log('PASS: camera, placement on top and side faces, power through support, rollback, volume copy')
 `,env)
 

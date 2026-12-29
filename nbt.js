@@ -11,6 +11,9 @@ function binaryNBT(data){
   if(typeof v==='bigint')return 4
   if(typeof v==='string')return 8
   if(Array.isArray(v))return 9
+  if(v instanceof Int16Array)return 2
+  if(v instanceof Int8Array)return 7
+  if(v instanceof Int32Array)return 11
   if(v instanceof Uint8Array)return 1
   if(v instanceof BigUint64Array)return 12
   return 10
@@ -18,6 +21,9 @@ function binaryNBT(data){
  function write(v){
   switch(tag(v)){
    case 1:bytes.push(v[0]);break
+   case 2:word(v[0]);break
+   case 7:int(v.length);for(const n of v)bytes.push(n&255);break
+   case 11:int(v.length);v.forEach(int);break
    case 3:int(v);break
    case 4:long(v);break
    case 8:str(v);break
@@ -29,7 +35,7 @@ function binaryNBT(data){
  bytes.push(10,0,0);write(data);return Uint8Array.from(bytes)
 }
 function blockState(w,b){
- let {t,d,f,n,on,power}=b,a={}
+ let {t,d,f,n,on,power}=b,a={...b.props}
  if(t==='redstone_wire'){
   a.power=String(power)
   for(let i of SIDES)a[names[i]]=b.up&1<<i?'up':b.mask&1<<i?'side':'none'
@@ -49,7 +55,7 @@ function blockState(w,b){
  }
  if(t==='hopper'){a.facing=names[d];a.enabled=String(!b.locked)}
  if(bulb(t)){a.lit=String(on);a.powered=String(!!b.high)}
- if(door(t)){a.half=n===3?'upper':'lower';a.hinge='left'}
+ if(door(t)){a.half=n===3?'upper':'lower';a.hinge=a.hinge||'left'}
  if(rail(t)){a.shape=d%2?'north_south':'east_west';if(t!=='rail')a.powered=String(on)}
  if(plate(t)){if(gauge(t))a.power=String(b.power);else a.powered=String(on)}
  if(t==='daylight_detector'){a.inverted=String(on);a.power=String(b.power)}
@@ -114,7 +120,7 @@ function schematic(w,lite=true,floor=true){
  Regions:{Circuit:{Position:{x:0,y:0,z:0},Size:{x,y,z},BlockStatePalette:palette,BlockStates:packStates(indexes,palette.length),TileEntities,Entities:[],PendingBlockTicks:[],PendingFluidTicks:[]}}}
 }
 async function gzipNBT(w,lite,base){
- const bytes=binaryNBT(schematic(w,lite,base))
+ const bytes=binaryNBT(lite==='schem'?sponge(w,base):schematic(w,lite,base))
  const stream=new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'))
  return new Response(stream).blob()
 }
@@ -151,32 +157,116 @@ function parseNBT(bytes){
  if(byte()!==10)throw Error('NBT root')
  string();return read(10)
 }
-function fromSchematic(data){
- const dv=data.MinecraftDataVersion??data.DataVersion
- const version=[...releases].find(([,id])=>id===dv)?.[0]
- if(!version||!dv)throw Error('DataVersion '+dv)
- const rows=[],w=new World(version),missing=new Set()
- let shape
- function checkSize(){
-  if(!Array.isArray(shape)||shape.length!==3||shape.some((n,i)=>!Number.isInteger(n)||n<1||n>(i===1?24:32)))throw Error('32 × 24 × 32')
+// Sponge v3. Dimensions are shorts, palette indices are unsigned varints.
+function stateName({Name,Properties}){
+ const props=Object.entries(Properties||{}).sort().map(([k,v])=>k+'='+v)
+ return Name+(props.length?'['+props.join(',')+']':'')
+}
+function sponge(w,floor){
+ const {size,palette,blocks,DataVersion}=schematic(w,false,floor)
+ const [x,y,z]=size,indices=new Uint32Array(x*y*z),Data=[],BlockEntities=[]
+ for(const {pos,state,nbt} of blocks){
+  indices[pos[0]+x*(pos[2]+z*pos[1])]=state
+  if(nbt){
+   const {id,...payload}=nbt
+   BlockEntities.push({Id:id,Pos:Int32Array.from(pos),Data:payload})
+  }
  }
- if(data.Regions){
-  const sections=Object.values(data.Regions)
-  if(sections.length!==1)throw Error('1 region')
-  const r=sections[0],pal=r.BlockStatePalette
-  shape=['x','y','z'].map(k=>Math.abs(r.Size[k]));checkSize()
-  const [x,y,z]=shape,bits=Math.max(2,Math.ceil(Math.log2(pal.length)))
+ for(let n of indices){
+  while(n>=128){Data.push(n&127|128);n>>>=7}
+  Data.push(n)
+ }
+ const Palette=Object.fromEntries(palette.map((s,i)=>[stateName(s),i]))
+ return {Schematic:{Version:3,DataVersion,Width:Int16Array.of(x),Height:Int16Array.of(y),Length:Int16Array.of(z),Offset:new Int32Array(3),Blocks:{Palette,Data:Int8Array.from(Data),BlockEntities}}}
+}
+function unpackSponge(s){
+ const {Width:x,Height:y,Length:z,Version,DataVersion}=s
+ if(![2,3].includes(Version))throw Error('Sponge v2 / v3')
+ checkDimensions([x,y,z])
+ const src=Version===3?s.Blocks:s,bytes=src.Data||src.BlockData,palette=new Map(),tiles=new Map()
+ for(const [name,id] of Object.entries(src.Palette)){
+  const match=/^(?:minecraft:)?([a-z0-9_]+)(?:\[([a-z0-9_=,]+)\])?$/.exec(name)
+  if(!match||!Number.isInteger(id)||id<0||id>2147483647||palette.has(id))throw Error('Palette '+name.slice(0,55))
+  const props=Object.create(null)
+  for(const field of match[2]?.split(',')||[]){
+   const pair=field.split('=')
+   if(pair.length!==2||pair[0] in props)throw Error('Block state')
+   props[pair[0]]=pair[1]
+  }
+  palette.set(id,{Name:'minecraft:'+match[1],Properties:cleanState(props)})
+ }
+ for(const tile of src.BlockEntities||[]){
+  const k=tile.Pos.join()
+  if(tiles.has(k))throw Error('Duplicate block entity')
+  tiles.set(k,Version===3?{...tile.Data,id:tile.Id}:tile)
+ }
+ let cursor=0
+ const blocks=[],states=[...palette.values()],lookup=new Map([...palette.keys()].map((id,i)=>[id,i]))
+ for(let i=0;i<x*y*z;i++){
+  let id=0,shift=0,b
+  do{
+   if(cursor>=bytes.length||shift>=35)throw Error('Sponge varint')
+   b=bytes[cursor++]&255;id+=(b&127)*2**shift;shift+=7
+  }while(b&128)
+  const state=lookup.get(id),pos=[i%x,Math.floor(i/(x*z)),Math.floor(i/x)%z],nbt=tiles.get(pos.join())
+  if(state===undefined)throw Error('Sponge palette index')
+  if(nbt)tiles.delete(pos.join())
+  blocks.push({pos,state,nbt})
+ }
+ if(cursor!==bytes.length||tiles.size)throw Error('Sponge data length')
+ return {size:[x,y,z],palette:states,blocks,DataVersion,entities:s.Entities||[]}
+}
+function checkDimensions(size){
+ if(!Array.isArray(size)||size.length!==3||size.some((n,i)=>!Number.isInteger(n)||n<1||n>(i===1?24:32)))throw Error('32 × 24 × 32')
+}
+// Merge occupied cells in world coordinates before centering once.
+// Signed Litematica sizes describe the corner opposite Position.
+function regionRows(data,rows){
+ const parts=Object.values(data.Regions),axes=['x','y','z']
+ if(!parts.length||parts.length>128)throw Error('1–128 regions')
+ const low=[Infinity,Infinity,Infinity],high=low.map(n=>-n)
+ let budget=262144
+ for(const r of parts){
+  const size=axes.map(k=>Math.abs(r.Size[k]));checkDimensions(size)
+  const base=axes.map((k,i)=>{
+   const at=r.Position?.[k]??0
+   if(!Number.isInteger(at)||Math.abs(at)>60000000)throw Error('Position')
+   const a=at+Math.min(0,r.Size[k]+1)
+   low[i]=Math.min(low[i],a);high[i]=Math.max(high[i],a+size[i]);return a
+  })
+  const [x,y,z]=size,pal=r.BlockStatePalette,bits=Math.max(2,Math.ceil(Math.log2(pal.length)))
+  if((budget-=x*y*z)<0||!pal.length||r.BlockStates.length<Math.ceil(x*y*z*bits/64))throw Error('Region data')
+  if(r.Entities?.length)throw Error('Entities')
   const tiles=new Map((r.TileEntities||[]).map(t=>[[t.x,t.y,t.z].join(),t]))
   for(let i=0;i<x*y*z;i++){
    const j=Math.floor(i*bits/64),off=i*bits%64
    let id=r.BlockStates[j]>>BigInt(off)
    if(off+bits>64)id|=r.BlockStates[j+1]<<BigInt(64-off)
-   const pos=[i%x,Math.floor(i/(x*z)),Math.floor(i/x)%z]
-   rows.push([pos,pal[Number(id&((1n<<BigInt(bits))-1n))],tiles.get(pos.join())])
+   const state=pal[Number(id&((1n<<BigInt(bits))-1n))]
+   if(!state)throw Error('Region palette')
+   if(/^(minecraft:)?(air|cave_air|void_air)$/.test(state.Name))continue
+   const p=[i%x,Math.floor(i/(x*z)),Math.floor(i/x)%z],tile=tiles.get(p.join())
+   if(tile)tiles.delete(p.join())
+   rows.push([p.map((n,j)=>n+base[j]),state,tile])
   }
- }else{
-  shape=data.size;checkSize()
-  for(let b of data.blocks)rows.push([b.pos,data.palette[b.state],b.nbt])
+  if(tiles.size)throw Error('Region block entities')
+ }
+ const shape=high.map((n,i)=>n-low[i]);checkDimensions(shape)
+ for(const row of rows)row[0]=row[0].map((n,i)=>n-low[i])
+ return shape
+}
+function fromSchematic(data){
+ if(data.Schematic||data.Width)data=unpackSponge(data.Schematic||data)
+ const dv=data.MinecraftDataVersion??data.DataVersion
+ const version=[...releases].find(([,id])=>id===dv)?.[0]
+ if(!version||!dv)throw Error('DataVersion '+dv)
+ const rows=[],w=new World(version),missing=new Set()
+ let shape
+ if(data.Regions)shape=regionRows(data,rows)
+ else{
+  if(data.entities?.length)throw Error('Entities')
+  shape=data.size;checkDimensions(shape)
+  for(const b of data.blocks)rows.push([b.pos,data.palette[b.state],b.nbt])
  }
  const heads=new Set()
  for(const [pos,state,tile] of rows){
@@ -189,8 +279,8 @@ function fromSchematic(data){
   let f=4,n=1,on=false
   if(t==='redstone_wall_torch'){t='redstone_torch';f=d;d=0}
   if(!kinds.includes(t)||!available(version,t)){missing.add(t);continue}
-  if((modelOnly(t)||falling(t))&&(tile||Object.keys(a).length))throw Error(t+' · unsupported state / NBT')
-  if(door(t)){if(a.hinge==='right')throw Error('right hinge');n=a.half==='upper'?3:2}
+  if(tile&&!container(t)&&t!=='comparator')throw Error(t+' · unsupported state / NBT')
+  if(door(t)){n=a.half==='upper'?3:2}
   if(rail(t)){
    if(a.shape&&!['east_west','north_south'].includes(a.shape))throw Error('straight rails only')
    d=a.shape==='east_west'?0:1;on=a.powered==='true'
@@ -202,7 +292,7 @@ function fromSchematic(data){
   if(t==='note_block')n=Number(a.note||0)
   if(hatch(t))on=a.open==='true'
   if(chest(t)&&a.type&&a.type!=='single')throw Error('double chest')
-  if(stairs(t)&&(a.half==='top'||a.shape&&a.shape!=='straight')||t.endsWith('_trapdoor')&&a.half==='top'||a.waterlogged==='true'&&extraKind(t))throw Error(t+' · unsupported state')
+  if(stairs(t)&&a.shape&&a.shape!=='straight')throw Error(t+' · straight stairs only')
   if(switcher(t)){f=a.face==='wall'?d:a.face==='ceiling'?5:4;on=a.powered==='true'}
   if(diode(t)||t==='observer')d=opp(d)
   if(t==='repeater')n=Number(a.delay||1)
@@ -224,12 +314,15 @@ function fromSchematic(data){
   }
   if(wire(t))on=SIDES.every(i=>a[names[i]]==='none')
   let b=w.put(p,t,d,f,n,on)
-  if(!b)throw Error('position')
+  if(!b)throw Error('Collision '+p.join(' '))
+  const extra=cleanState(a)
+  for(const k of Object.keys(blockState(w,b).Properties||{}))if(k!=='hinge')delete extra[k]
+  if(Object.keys(extra).length)b.props=extra
   if(container(t)){
    inventory(b,contents)
    if(t==='hopper')b.ready=Math.max(0,Math.min(8,tile?.TransferCooldown||0))
   }
-  if(bulb(t)||dispenser(t)||hatch(t)||t==='note_block')b.high=a.powered==='true'
+  if(bulb(t)||dispenser(t)||hatch(t)||t==='note_block')b.high=(a.triggered??a.powered)==='true'
   b.extended=piston(t)&&a.extended==='true'
  }
  if(missing.size)throw Error([...missing].slice(0,5).join(', ').slice(0,100))

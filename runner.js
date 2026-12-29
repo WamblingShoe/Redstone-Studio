@@ -1,5 +1,5 @@
 'use strict'
-importScripts('registry.js?v=11','sim.js?v=11','lab.js?v=11')
+importScripts('registry.js?v=12','sim.js?v=12','lab.js?v=12')
 onmessage=({data})=>{
  const w=new World(data.version)
  w.cells=data.cells;w.serial=data.serial;w.tick=data.tick

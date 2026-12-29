@@ -61,6 +61,7 @@ $('version').onchange=e=>{
  notice('Java '+v+' · '+profile10(v))
 }
 function language(){
+ setup12()
  $('version').replaceChildren(...Array.from([...releases.keys()].sort((a,b)=>profiles.get(a).channel-profiles.get(b).channel),v=>new Option((profiles.get(v).approx?'≈ ':'')+'Java '+v,v)))
  $('version').value=world.version
  $('version').title=profile10(world.version)+' · '+tr('Versión de Java · cambia el inventario y los formatos de archivo','Java version · changes palette and file formats')
@@ -68,6 +69,8 @@ function language(){
  const options=es?['Escalera de pulsos','Torre de antorchas','Elevador doble','Bloqueo de repetidor','Resta con barriles','Cuasiconectividad','Mundo vacío','Personalizado']:['Pulse staircase','Torch tower','Twin lift','Repeater lock','Barrel subtraction','Quasi-connectivity','Empty world','Custom']
  options.push(tr('Tolva con bloqueo','Locked hopper'),tr('Memoria de cobre','Copper memory'),tr('Clasificador de hierro','Iron sorter'),tr('Puerta AND','AND gate'),tr('Pilas de 64, 16 y 1','Stack sizes 64, 16, 1'))
  options.push(tr('Taller de mecanismos','Mechanism lab'),tr('Raíles y sensores','Rails and sensors'))
+ options.push(tr('Clasificador triple','Triple sorter'),tr('Contador de 4 bits','4-bit counter'),tr('Puerta 2 × 2','2 × 2 door'),tr('Medidor de señal','Power meter'))
+ demoNames12=options
  const choices=options.map((n,i)=>new Option(n,String(i)))
  choices[7].disabled=true
  $('demo').replaceChildren(...choices.filter((_,i)=>i!==7&&canSample(i,world.version)),choices[7])
@@ -78,6 +81,7 @@ function language(){
  refresh()
 }
 function choose(t){
+ resetModes12()
  if(!available(world.version,t))return notice(tr('No disponible en ','Unavailable in ')+world.version)
  mode='';tool=t;spin=false;aim=null;boxA=boxB=anchor=null
  if(t==='hopper')direction=5
@@ -125,6 +129,11 @@ function loadWorld(w,id=7,remember=false,reset=true){
  if(id===8){w.tutorial=8;selected=[-3,0,0];pins=[[-3,0,0],[-2,0,0],[0,0,0]]}
  if(id===11){selected=[4,0,0];pins=[[-3,0,-2],[-3,0,2],[4,0,0]]}
  if(id===14){w.tutorial=14;selected=[-1,0,1]}
+ if(id>=15&&id<=18){
+  w.tutorial=id
+  selected={15:[-2,3,-4],16:[-5,0,0],17:[0,1,-3],18:[-8,0,0]}[id]
+  pins={15:[[-1,1,-4],[-1,1,0],[-1,1,4]],16:[[-4,0,0],[-2,0,0],[0,0,0]],17:[[-3,1,0],[2,1,0]],18:[[-8,0,0],[0,0,0]]}[id]
+ }
  if(id===13){w.tutorial=13;selected=[-4,0,-1];pins=[[-2,0,-1],[-3,0,2],[3,0,-2]]}
  if(id===12){selected=[-2,0,2];pins=[-2,0,2].map(z=>[-1,0,z])}
  if(id===10){w.tutorial=10;selected=[0,2,0];pins=[[1,2,0],[1,0,0],[-1,1,0]]}
@@ -174,7 +183,7 @@ function edit(h,erase=false){
   before();world.remove(h.p);selected=null;commit()
  }else if(tool==='use'){
   selected=h.b?h.p:null
-  if(h.b)use(h.b)
+  if(h.b&&!inspect12)use(h.b)
   refresh()
  }else{
   const b=placement(h)
@@ -238,6 +247,7 @@ function lessonInput(){
  return world.tutorial===8&&a?.t==='lever'||world.tutorial===9&&a?.t==='stone_button'?a:null
 }
 function qcGuide(){
+ if(guided12())return
  const input=lessonInput()
  if(input){
   $('lesson').hidden=false
@@ -273,6 +283,7 @@ function qcGuide(){
  $('qcAction').textContent=p.waiting?(stone?tr('Quitar piedra lateral','Remove side stone'):tr('Poner piedra lateral','Place side stone')):lever.on?tr('Apagar palanca','Switch off'):tr('Activar palanca','Switch on')
 }
 $('qcAction').onclick=()=>{
+ const action=guided12();if(action){use(action);return}
  const input=lessonInput()
  if(input){use(input);return}
  const p=world.get([0,0,0]),a=world.get(qcSide)
@@ -385,6 +396,14 @@ function transform(mirror){
  for(let b of clip.data){
   let [u,v,w]=b.p;b.p=mirror?[x-u-1,v,w]:[z-w-1,v,u]
   b.d=turn(b.d);b.f=turn(b.f)
+  if(b.props){
+   const original={...b.props}
+   for(const k of names.slice(0,4))delete b.props[k]
+   for(let i=0;i<4;i++)if(original[names[i]])b.props[names[turn(i)]]=original[names[i]]
+   for(const field of ['facing','orientation'])if(names.includes(original[field]))b.props[field]=names[turn(names.indexOf(original[field]))]
+   if(!mirror&&['x','z'].includes(original.axis))b.props.axis=original.axis==='x'?'z':'x'
+   if(mirror&&door(b.t))b.props.hinge=original.hinge==='right'?'left':'right'
+  }else if(mirror&&door(b.t))b.props={hinge:'right'}
  }
  if(!mirror)clip.size=[z,y,x]
  refresh()
@@ -404,6 +423,7 @@ function stamp(){
  before()
  for(let b of clip.data){
   let p=add(b.p,anchor),c=fresh(p,b.t,b.d,b.f,b.n,b.on)
+  if(b.props)c.props=structuredClone(b.props)
   if(container(b.t))inventory(c,b.slots)
   if(bulb(b.t)||hatch(b.t)||dispenser(b.t))c.high=b.high
   c.extended=b.extended;c.since=-10;if(button(b.t)&&b.on)c.due=world.tick+buttonTime(b.t)
@@ -411,7 +431,7 @@ function stamp(){
  }
  anchor=null;commit()
 }
-function begin(m){
+function begin(m){resetModes12();
  mode=m;spin=false;playing=false;boxA=boxB=anchor=null;aim=null;refresh()
 }
 function overlays(){
@@ -433,11 +453,23 @@ cv.oncontextmenu=e=>e.preventDefault()
 cv.onpointerdown=e=>{
  if(drag)return
  cv.setPointerCapture(e.pointerId);spin=false
+ if(brush12&&e.button===0){
+  const h=ray(e),p=h?.b?.t===tool?h.p:h?.at
+  if(p&&valid(p)&&p[1]<=cut){stroke12=path12(world,p,p,tool);drag={id:e.pointerId,stroke:true};dirty=true}
+  return
+ }
  drag={id:e.pointerId,x:e.clientX,y:e.clientY,yaw,elev,pan:pan.slice(),move:e.shiftKey||e.button===1,button:e.button,hit:ray(e)}
  $('auto').classList.remove('active')
 }
 cv.onpointermove=e=>{
  if(drag&&drag.id===e.pointerId){
+  if(drag.stroke){
+   if(!stroke12)return
+   const h=ray(e),p=h?.b?.t===tool?h.p:h?.at
+   if(p&&valid(p))stroke12=path12(world,stroke12.a,p,tool,!!e.shiftKey)
+   else stroke12.ok=false
+   dirty=true;return
+  }
   let dx=e.clientX-drag.x,dy=e.clientY-drag.y
   if(Math.hypot(dx,dy)>4)drag.moved=true
   if(drag.moved){
@@ -452,6 +484,7 @@ cv.onpointermove=e=>{
 cv.onpointerleave=()=>{aim=null;dirty=true}
 cv.onpointerup=e=>{
  if(drag?.id!==e.pointerId)return
+ if(drag.stroke){drag=null;endStroke12();return}
  const {hit,moved,move,button}=drag;drag=null
  if(move||moved||!hit)return
  if(picking||e.altKey){
@@ -467,7 +500,7 @@ cv.onpointerup=e=>{
  else edit(hit,button===2)
  aim=null;dirty=true
 }
-cv.onpointercancel=cv.onlostpointercapture=e=>{if(drag?.id===e.pointerId)drag=null}
+cv.onpointercancel=cv.onlostpointercapture=e=>{if(drag?.id===e.pointerId){drag=null;stroke12=null;dirty=true}}
 function scale(f){zoom=Math.max(4,Math.min(170,zoom*f));dirty=true}
 cv.onwheel=e=>{e.preventDefault();scale(Math.exp(-.001*e.deltaY))}
 $('plus').onclick=()=>scale(1.2);$('minus').onclick=()=>scale(1/1.2)
@@ -575,8 +608,8 @@ $('export').onclick=()=>{
   $('content').append(warning)
  }
  if(!releases.get(world.version))$('content').replaceChildren(ui('p',tr('Este perfil histórico permite JSON y PNG.','This historical profile supports JSON and PNG.')))
- else for(const lite of [true,false]){
-  const ext=lite?'litematic':'nbt'
+ else for(const lite of [true,false,'schem']){
+  const ext=lite==='schem'?'schem':lite?'litematic':'nbt'
   $('content').append(makeButton('↓ .'+ext,async()=>{
    try{download(await gzipNBT(world,lite,$('floor').checked),'redstone-studio.'+ext)}
    catch(e){alert(tr('No se pudo exportar. ','Export failed. ')+e.message)}
@@ -592,7 +625,7 @@ function openDesign(raw){
 $('files').onclick=()=>{
  playing=false;refresh()
  const a=localDesigns()
- dialog(tr('Mis construcciones','My builds'),'<p>'+tr('Copias en este navegador. Importa JSON del taller, .nbt o .litematic de una región de hasta 32 × 24 × 32 y solo con materiales admitidos. Importación experimental.','Local copies. Open workbench JSON, .nbt or single-region .litematic files up to 32 × 24 × 32 containing supported blocks. Experimental import.')+'</p><input id="name" maxlength="60" placeholder="'+tr('Nombre','Name')+'"><div class="row"><button id="saven" class="hot">'+tr('Guardar copia','Save copy')+'</button><button id="loadfile">'+tr('Importar','Import')+'</button></div>')
+ dialog(tr('Mis construcciones','My builds'),'<p>'+tr('Copias en este navegador. Importa JSON del taller, .nbt, .schem o .litematic de hasta 32 × 24 × 32 y solo con materiales admitidos. Importación experimental.','Local copies. Open workbench JSON, .nbt, .schem or .litematic files up to 32 × 24 × 32 containing supported blocks. Experimental import.')+'</p><input id="name" maxlength="60" placeholder="'+tr('Nombre','Name')+'"><div class="row"><button id="saven" class="hot">'+tr('Guardar copia','Save copy')+'</button><button id="loadfile">'+tr('Importar','Import')+'</button></div>')
  $('content').append(makeButton(tr('Texturas locales · ZIP / JAR','Local textures · ZIP / JAR'),packPanel))
  $('saven').onclick=()=>{
   const name=$('name').value.trim();if(!name){$('name').focus();return}
@@ -615,7 +648,7 @@ $('upload').onchange=async e=>{
  try{
   if(file.size>4000000)throw Error('4 MB')
   const w=/\.json$/i.test(file.name)?World.decode(await file.text()):await loadNBT(file)
-  loadWorld(w,7,true);playing=false;refresh();$('modal').close()
+  previewImport(w,file.name)
  }catch(err){alert(tr('No se ha cambiado el circuito. Revisa el formato, tamaño o bloques no compatibles. ','No changes. Check file size, format or unsupported blocks. ')+err.message.slice(0,140))}
  e.target.value=''
 }
@@ -629,8 +662,9 @@ $('share').onclick=async()=>{
 window.onkeydown=e=>{
  if($('modal').open||e.target.tagName==='SELECT'||e.target.tagName==='INPUT')return
  const k=e.key.toLowerCase()
+ if(!e.ctrlKey&&!e.metaKey&&['i','g','v','b'].includes(k)){e.preventDefault();$(({i:'safe12',g:'brush12',v:'trace12',b:'map12'})[k]).click();return}
  if(k==='/'&&W>480){e.preventDefault();$('search9').focus();return}
- if(k==='escape'){picking=false;$('pick9').classList.remove('active')}
+ if(k==='escape'){resetModes12();picking=false;$('pick9').classList.remove('active')}
  if(e.ctrlKey||e.metaKey){
   const id=k==='z'?(e.shiftKey?'redo':'undo'):k==='y'?'redo':k==='c'&&boxB?'copy':k==='v'&&clip?'paste':null
   if(id){e.preventDefault();$(id).click()}return
@@ -651,7 +685,7 @@ function init(){
    const raw=location.hash.slice(1)
    dialog('Aurora','<p>'+tr('Este enlace pertenece a la versión anterior. Los componentes virtuales no tienen equivalencia directa en Java. Descarga el diseño original.','This is a legacy circuit. Its virtual components cannot be translated directly to Java. Download the original design.')+'</p>')
    $('content').append(makeButton('↓ JSON',()=>json({circuit:raw},'aurora')))
-  }else if(demoKey!==null&&/^(?:[0-689]|1[0-4])$/.test(demoKey))id=+demoKey
+  }else if(demoKey!==null&&/^(?:[0-689]|1[0-8])$/.test(demoKey))id=+demoKey
   else if(readLocal(SLOT)){w=World.decode(readLocal(SLOT));id=7}
  }catch{msg=tr('Diseño no compatible','Unsupported design')}
  const requested=new URLSearchParams(location.search).get('java')

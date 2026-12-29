@@ -52,7 +52,9 @@ const sampleNeeds=[
  'stone redstone_torch redstone_lamp lever','lever redstone_wire sticky_piston slime_block honey_block white_wool observer redstone_lamp',
  'lever redstone_wire repeater redstone_lamp','barrel comparator redstone_wire redstone_lamp','piston stone lever','','',
  'barrel hopper lever comparator redstone_wire redstone_lamp','stone_button copper_bulb comparator redstone_wire redstone_lamp',
- 'hopper barrel stone lever comparator glass white_wool repeater redstone_torch redstone_wire','stone lever redstone_torch redstone_wire redstone_lamp','hopper comparator redstone_wire redstone_lamp','oak_button redstone_wire oxidized_copper_bulb iron_door oak_trapdoor oak_pressure_plate composter comparator redstone_lamp chest dropper stone_button','lever powered_rail detector_rail redstone_lamp']
+ 'hopper barrel stone lever comparator glass white_wool repeater redstone_torch redstone_wire','stone lever redstone_torch redstone_wire redstone_lamp','hopper comparator redstone_wire redstone_lamp','oak_button redstone_wire oxidized_copper_bulb iron_door oak_trapdoor oak_pressure_plate composter comparator redstone_lamp chest dropper stone_button',`lever powered_rail detector_rail redstone_lamp`,
+ 'hopper barrel stone lever comparator glass white_wool repeater redstone_torch redstone_wire',
+ 'stone_button copper_bulb comparator','sticky_piston glass stone redstone_wire lever','daylight_detector redstone_wire redstone_lamp repeater']
 const canSample=(i,v)=>sampleNeeds[i]!==undefined&&sampleNeeds[i].split(' ').every(t=>!t||available(v,t))
 for(const t of registry.ids){
  if(/^(?:stripped_)?(?:bamboo_block|bamboo_mosaic)$|^(?:smooth_|polished_|chiseled_|cut_|cracked_|mossy_|infested_|gilded_|waxed_|exposed_|oxidized_|weathered_).*(?:deepslate|tuff|copper|blackstone|cobblestone|brick|quartz|sandstone|stone|basalt|sulfur|cinnabar)$|^(?:raw_|dried_kelp|bone|amethyst|nether_wart|warped_wart|honeycomb|moss|pale_moss|resin|purpur|quartz|netherite|nether_brick|budding_amethyst|red_mushroom|brown_mushroom).*_block$/.test(t))bulk.add(t)
@@ -85,6 +87,13 @@ function fresh(p,t,d=0,f=4,n=defaultN(t),on=false){
  const b={p,t,d,f,n,...(container(t)?{count:n?Math.max(1,Math.ceil((n-1)*capacity(t)/14)):0,ready:0}:{}),on:!!on,power:torch(t)||t==='redstone_block'?15:0,strong:0,weak:0,mask:0,due:0,lit:false,locked:false,seen:null,off:[],burn:0,busy:0,extended:false,blocked:false}
  if(container(t))inventory(b,stoneSlots(t,b.count))
  return b
+}
+function cleanState(obj){
+ if(!obj||typeof obj!=='object'||Array.isArray(obj)||Object.keys(obj).length>32)throw Error('Block properties')
+ for(const [k,v] of Object.entries(obj)){
+  if(!/^[a-z][a-z0-9_]{0,47}$/.test(k)||typeof v!=='string'||!/^[-a-z0-9_]{1,80}$/.test(v)||['constructor','prototype'].includes(k))throw Error('Block property')
+ }
+ return {...obj}
 }
 class World{
  constructor(version=latest){if(!releases.has(version))throw Error('version');this.version=version;this.cells=new Map();this.tick=0;this.serial=0;this.base=new Map();this.moved=[];this.drops=[]}
@@ -412,7 +421,7 @@ class World{
   return Math.max(b.strong,b.weak,b.power)
  }
  encode(){
-  return JSON.stringify({format:'rs-java-1',version:this.version,edges:[...this.cells.values()].filter(b=>(dispenser(b.t)||hatch(b.t)||b.t==='note_block')&&(b.high||b.due)).map(b=>[key(b.p),+!!b.high,Math.max(0,b.due-this.tick)]),waiting:[...this.cells.values()].filter(b=>b.waiting).map(b=>key(b.p)),blocks:[...this.cells.values()].filter(b=>b.t!=='piston_head').map(b=>[...b.p,extraKind(b.t)?b.t:coreKinds.indexOf(b.t),b.d,b.f,container(b.t)?level(b):b.n,+b.on,+b.extended,...(container(b.t)?[b.count,Math.max(0,b.ready-this.tick),...b.slots]:bulb(b.t)?[+!!b.high]:[])])})
+  return JSON.stringify({format:'rs-java-1',version:this.version,states:[...this.cells.values()].filter(b=>b.props).map(b=>[key(b.p),b.props]),edges:[...this.cells.values()].filter(b=>(dispenser(b.t)||hatch(b.t)||b.t==='note_block')&&(b.high||b.due)).map(b=>[key(b.p),+!!b.high,Math.max(0,b.due-this.tick)]),waiting:[...this.cells.values()].filter(b=>b.waiting).map(b=>key(b.p)),blocks:[...this.cells.values()].filter(b=>b.t!=='piston_head').map(b=>[...b.p,extraKind(b.t)?b.t:coreKinds.indexOf(b.t),b.d,b.f,container(b.t)?level(b):b.n,+b.on,+b.extended,...(container(b.t)?[b.count,Math.max(0,b.ready-this.tick),...b.slots]:bulb(b.t)?[+!!b.high]:[])])})
  }
  static decode(raw){
   const obj=JSON.parse(raw),w=new World(obj?.version??'1.20.1')
@@ -435,6 +444,14 @@ class World{
     const q=vec(b.p,d)
     if(!valid(q)||w.get(q))throw Error('head')
     b.extended=true;b.since=-10;w.cells.set(key(q),fresh(q,'piston_head',d))
+   }
+  }
+  if(obj.states!==undefined){
+   if(!Array.isArray(obj.states)||obj.states.length>w.cells.size)throw Error('states')
+   for(const [id,props] of obj.states){
+    const b=w.cells.get(id)
+    if(!b||b.props||!Number.isInteger(id))throw Error('state position')
+    b.props=cleanState(props)
    }
   }
   if(obj.edges!==undefined){
@@ -538,6 +555,41 @@ function sample(id,version=latest){
   if(!available(version,'copper_bulb'))throw Error('version')
   put(-2,0,0,'stone_button');put(-1,0,0,'copper_bulb');put(0,0,0,'comparator')
   dust(1,0,0);put(2,0,0,'redstone_lamp')
+ }else if(id===15){
+  const prototype=sample(10,version)
+  for(const z of [-4,0,4]){
+   const item=z<0?1:z===0?2:3
+   for(const b of prototype.cells.values()){
+    const [x,y]=b.p
+    if(b.p[2]||y>=3)continue
+    const copy=put(x,y,z,b.t,b.d,b.f,b.n,b.on)
+    if(b.t==='hopper')inventory(copy,[stack(item,y===2?41:1),...Array(4).fill(y===2?stack(6,1):0)])
+   }
+  }
+  for(let z=-4;z<=4;z++)put(0,3,z,'hopper',1,4,0)
+  put(0,3,5,'barrel',4,4,0)
+  put(-1,3,-4,'stone');put(-2,3,-4,'lever',0,2,1,true)
+  const src=put(0,4,-4,'barrel',4,4,0)
+  inventory(src,[stack(1,8),stack(2,7),stack(3,6),stack(0,5),...Array(23).fill(0)])
+ }else if(id===16){
+  put(-5,0,0,'stone_button')
+  for(let x=-4;x<4;x+=2){
+   put(x,0,0,'copper_bulb');put(x+1,0,0,'comparator')
+   
+  }
+ }else if(id===17){
+  for(const [x,d] of [[-3,0],[2,2]]){
+   for(let y=0;y<2;y++){
+    put(x,y,0,'sticky_piston',d);put(x+(d?-1:1),y,0,'glass')
+   }
+   for(let z=-2;z<=0;z++){put(x+(d?2:-2),0,z,'stone');dust(x+(d?2:-2),1,z)}
+   put(x+(d?1:-1),0,0,'stone');dust(x+(d?1:-1),1,0)
+  }
+  for(let x=-4;x<=3;x++){put(x,0,-2,'stone');dust(x,1,-2)}
+  put(0,0,-3,'stone');put(0,1,-3,'lever')
+ }else if(id===18){
+  put(-8,0,0,'daylight_detector',0,4,9)
+  for(let x=-7;x<=7;x++){dust(x,0,0);put(x,0,x%2?-1:1,'repeater',x%2?3:1);put(x,0,x%2?-2:2,'redstone_lamp')}
  }else if(id===13){
   put(-4,0,-3,'oak_button');dust(-3,0,-3);put(-2,0,-3,'oxidized_copper_bulb')
   put(-4,0,-1,'oak_pressure_plate',0,4,1,true);dust(-3,0,-1)

@@ -38,7 +38,7 @@ function locate(p){
 const labTabs=()=>[tr('Pruebas','Tests'),tr('Señales','Signals'),tr('Revisión','Review'),tr('Construcción','Build guide'),tr('Materiales','Materials'),tr('Edición 3D','3D edit')]
 let runningLab
 function stopLab(){runningLab?.terminate();runningLab=null}
-$('modal').onclose=()=>{stopLab();$('modal').classList.remove('wide9')}
+$('modal').onclose=()=>{stopLab();$('modal').classList.remove('wide9','wide12')}
 function studioTab(i){
  stopLab()
  dialog(tr('Laboratorio','Workbench lab')+'   /   Java '+world.version,'<nav id="labTabs"></nav><div id="labBody"></div>')
@@ -81,7 +81,7 @@ function experiment(){
   if(goal&&(outs.length!==1||!/^[01]+$/.test(goal)||goal.length!==2**levers.length)){result.textContent=tr('Selecciona una salida y escribe un bit por combinación.','Select a single output and enter one bit per combination.');return}
   run.disabled=true;result.textContent=tr('Calculando en una copia…','Running in a copy…')
   const args=logic?[levers.map(b=>b.p),outs,+delay.value]:[input,outs,+start.value,+width.value,+span.value]
-  const worker=runningLab=new Worker('runner.js?v=11')
+  const worker=runningLab=new Worker('runner.js?v=12')
   worker.onerror=()=>{stopLab();run.disabled=false;result.textContent=tr('No se pudo ejecutar el ensayo.','Test could not run.')}
   worker.onmessage=e=>{
    stopLab();run.disabled=false
@@ -122,6 +122,7 @@ function plot9(rows){
  return canvas
 }
 function signals9(){
+ pane().append(makeButton(tr('Cambios por tick','Changes per tick'),journal12))
  const root=pane(),probes=pins.length?pins:selected?[selected]:[]
  if(!probes.length){root.append(ui('p',tr('Selecciona un bloque y pulsa Fijar.','Select a block and press Pin.')));return}
  const rows=[['t',...probes.map(p=>p.join(' '))],...frames.slice(0,index+1).map(f=>[f.tick,...probes.map(p=>world.signal(f.cells.get(key(p))) )])]
@@ -153,6 +154,7 @@ function materials9(){
  root.append(ui('p',tr('Piezas y contenido de los inventarios. El suelo fijo se cuenta aparte al exportar.','Blocks and stored items. The fixed floor is excluded.')),table9(rows),makeButton('↓ CSV',()=>csv9(rows,'materials')))
 }
 function guide9(){
+ pane().append(makeButton(tr('Abrir plano interactivo','Open interactive plan'),plan12))
  const root=pane(),parts=[...world.cells.values()].filter(b=>b.t!=='piston_head').sort((a,b)=>a.p[1]-b.p[1]||+thin(a.t)-+thin(b.t)||a.p[2]-b.p[2]||a.p[0]-b.p[0])
  if(!parts.length){root.append(ui('p',tr('Mundo vacío','Empty world')));return}
  const base=[0,1,2].map(i=>Math.min(...parts.map(b=>b.p[i])))

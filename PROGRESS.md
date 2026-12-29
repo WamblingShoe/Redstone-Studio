@@ -2,6 +2,10 @@
 
 Objetivo de Ángel: construir en un mundo 3D sin capas y probar mecanismos trasladables a Minecraft Java, sin componentes inventados. Trabajo autorizado en WamblingShoe/Redstone-Studio con GitHub Pages sobre main. Rama de seguridad archive/aurora-4.1, commit 5dd03df475e6b9b76cc57c0c4cd1167e2fc4e605. No sobrescribir guardados antiguos redstone.v1 ni rs.projects.v1. No publicar recursos del juego. El perfil predeterminado ahora es Java 26.4.1 (5141). No asegurar paridad sin comprobar en el juego.
 
+## Studio 12 · primer punto de control
+
+bench.js añade galería con miniaturas 3D, plano persistente por coordenada, inspección sin activar, trazado con un solo deshacer, cambios entre ticks y vista de flujo. Ejemplos 15–18 para clasificador triple, contador, puerta y medidor. nbt.js añade Sponge v2/v3 (exporta v3), varias regiones de Litematica, propiedades y validación. Ejecutar node transfer-test.cjs además de las cuatro suites anteriores. Pendiente comprobar la publicación y los ejemplos reales en Java.
+
 ## Studio 11 · materiales y familias de bloques
 
 Punto intermedio 665bc48 y cambios posteriores en Git. La caché de página es v11.1. Tras revisar los ejemplos en Chrome se ajustó el espacio del texto en el inventario y se modificaron los raíles y cofres. El paquete Cobalto contiene doce PNG originales para probar el lector en el navegador. En 26.4.1 hay 279 tipos de taller con soporte parcial, 1.026 maquetas y seis estados técnicos. Conservar coreKinds para los guardados originales y extraKind para los ID de texto. Las puertas nuevas usan n=2 y n=3 para las dos mitades. Los usuarios de puertas antiguas de una celda deben recolocarlas. El campo edges conserva la detección de flancos y el retraso de los soltadores. Los ejemplos 13 y 14 permiten comprobar el cofre, puerta, placa, compostador y raíles.

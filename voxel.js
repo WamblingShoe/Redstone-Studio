@@ -1,6 +1,7 @@
 'use strict'
 // Original procedural materials. No game textures or external dependencies.
-const cv=document.getElementById('scene'),ctx=cv.getContext('2d')
+const cv=document.getElementById('scene')
+let ctx=cv.getContext('2d')
 let W,H,zoom=44,pan=[0,0],center=[0,0,0],yaw=.65,elev=.55,spin=false,levels=false,cut=23,grid=true,hits=[],aim=null,sceneTime=0
 let camera,mat=new Map()
 function basis(){
@@ -245,13 +246,13 @@ function drawBlock(b,p=b.p){
   if(t!=='rail')box(top(.065),axis(d,.25,.06,.36),b.on?'#ffaf58':'metal')
   if(b.on)glow(top(.09),'#ff4a4144',.66)
  }else if(door(t)){
-  const dir=b.on?(d+1)%4:d
+  const dir=b.on?(d+(b.props?.hinge==='right'?3:1))%4:d
   box(vec(p,opp(dir),.406),axis(dir,1,1,.188),t)
   if(n!==3)box(vec(vec(top(.86),opp(dir),.29),(dir+1)%4,.31),[.11,.12,.11],'pad')
  }else if(hatch(t)){
   if(t.endsWith('_trapdoor')){
    if(b.on)box(vec(p,opp(d),.406),axis(d,1,1,.188),t)
-   else box(top(.094),[1,.188,1],t)
+   else box(top(b.props?.half==='top'?.906:.094),[1,.188,1],t)
   }else for(const side of [(d+1)%4,(d+3)%4]){
    const edge=vec(p,side,.425)
    box(edge,axis(d,.15,1,.2),t)
@@ -265,8 +266,8 @@ function drawBlock(b,p=b.p){
  }else if(t==='cake'){
   box(vec(top(.24),0,n/16),[.875-n/8,.48,.875],t)
  }else if(stairs(t)){
-  box(top(.25),[1,.5,1],t);box(vec(top(.75),d,.25),axis(d,1,.5,.5),t)
- }else if(t.endsWith('_slab'))box(vec(p,5,.25),[1,.5,1],t)
+  const upside=b.props?.half==='top';box(top(upside?.75:.25),[1,.5,1],t);box(vec(top(upside?.25:.75),d,.25),axis(d,1,.5,.5),t)
+ }else if(t.endsWith('_slab'))box(top(b.props?.type==='top'?.75:b.props?.type==='double'?.5:.25),[1,b.props?.type==='double'?1:.5,1],t)
  else if(/_carpet$|_pressure_plate$|rail$/.test(t))box(vec(p,5,.46),[1,.08,1],t)
  else if(/_pane$|_door$|^iron_bars$/.test(t))box(p,[1,1,.14],t)
  else if(t.endsWith('_fence')||t.endsWith('_wall')){
@@ -326,6 +327,7 @@ function scene(phase=0){
   }
  }
  if(typeof overlays==='function')overlays()
+ draw12()
 }
 function ray(e){
  const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top
