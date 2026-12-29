@@ -6,6 +6,16 @@ A browser-based redstone prototyping tool with **Minecraft Java Edition 26.4.1**
 
 **Experimental simulation.** This is an independent approximation, not the Java Edition engine. Use a test world to verify timing-sensitive circuits. No affiliation with Mojang or Microsoft. All materials are original procedural drawings.
 
+## Studio 12 · build and debug
+
+[Triple sorter](https://wamblingshoe.github.io/Redstone-Studio/?build=15&java=26.4.1) · [4-bit countdown](https://wamblingshoe.github.io/Redstone-Studio/?build=16&java=26.4.1) · [2×2 piston door](https://wamblingshoe.github.io/Redstone-Studio/?build=17&java=26.4.1) · [Signal meter](https://wamblingshoe.github.io/Redstone-Studio/?build=18&java=26.4.1)
+
+- Try **Throughput** in the triple sorter. Toggle the input in the test and run 450 ticks. The expected outputs are 8 iron, 7 gold, 6 diamonds and 5 overflow. Transfers run on a worker copy. Rates include idle time. Open the two CSV reports to distinguish items stored from transfers between cells.
+- Place two matching chests side by side facing the same way to create a double chest. Both halves share the comparator reading and the 54-slot editor.
+- **I** inspects without toggling. **G** draws dust or material paths. Hold Shift to flip the bend. **V** shows directions, probes and changes. **Changes** takes you back to a recorded event. **B** opens an assembly plan with your Java coordinates, a checklist and a CSV. Set the minimum corner first. The plan excludes the stone foundation and generated upper door halves. Build supports before powering.
+- Import via **Projects**. Structures, multi-region Litematica and Sponge v2/v3 .schem are supported for compatible builds within 32 × 24 × 32. Export .schem uses [Sponge v3](https://github.com/SpongePowered/Schematic-Specification/blob/master/versions/schematic-3.md). Occupied region collisions, entities, invalid inventories and unsupported states may prevent import. Model properties are retained when possible. Always keep your original file. These exports do not preserve arbitrary block entity data, biomes, scheduled events, world offsets or all state transformations.
+- Run `node transfer-test.cjs` alongside the four suites below for storage, imported state, multi-region and Sponge tests. Older sections describe previous releases.
+
 ## Studio 11 · block families and local materials
 
 [Try the mechanism lab](https://wamblingshoe.github.io/Redstone-Studio/?build=13&java=26.4.1) · [Test straight rails](https://wamblingshoe.github.io/Redstone-Studio/?build=14&java=26.4.1)

@@ -15,6 +15,7 @@ const brightness=t=>t.includes('oxidized')?4:t.includes('weathered')?8:t.include
 const door=t=>t?.endsWith('_door')
 const rail=t=>['rail','powered_rail','detector_rail','activator_rail'].includes(t)
 const hatch=t=>door(t)||t?.endsWith('_trapdoor')||t?.endsWith('_fence_gate')
+const paired=b=>!!b&&['chest','trapped_chest'].includes(b.t)&&['left','right'].includes(b.props?.type)
 const chest=t=>['chest','trapped_chest','ender_chest'].includes(t)
 const boxStore=t=>t?.endsWith('shulker_box')
 const dispenser=t=>t==='dropper'||t==='dispenser'
@@ -79,8 +80,8 @@ function inventory(b,slots){
  b.n=level(b)
 }
 const fullness=b=>b.slots?b.slots.reduce((sum,s)=>sum+units(s)*64/limitOf(itemId(s)),0):b.count
-const level=b=>b.count?1+Math.floor(14*fullness(b)/capacity(b.t)):0
-const analog=b=>container(b?.t)?level(b):bulb(b?.t)?+b.on*15:b?.t==='cake'?14-2*b.n:b?.t==='composter'?b.n:b?.t==='lava_cauldron'?3:b?.t==='cauldron'?0:['water_cauldron','powder_snow_cauldron'].includes(b?.t)?b.n:null
+const level=b=>b.count?1+Math.floor(14*fullness(b)/(b.slots?.length*64||capacity(b.t))):0
+const analog=b=>container(b?.t)?b.sharedLevel??level(b):bulb(b?.t)?+b.on*15:b?.t==='cake'?14-2*b.n:b?.t==='composter'?b.n:b?.t==='lava_cauldron'?3:b?.t==='cauldron'?0:['water_cauldron','powder_snow_cauldron'].includes(b?.t)?b.n:null
 const names=['east','south','west','north','up','down']
 function fresh(p,t,d=0,f=4,n=defaultN(t),on=false){
  if((plate(t)||t==='water_cauldron'||t==='powder_snow_cauldron')&&!n)n=1
@@ -112,12 +113,34 @@ class World{
   this.cells.set(key(p),b)
   return b
  }
+ chestMate(b){
+  if(!paired(b))return
+  const side=b.props.type==='left'?1:3
+  const other=this.near(b,(b.d+side)%4)
+  if(other?.t===b.t&&other.d===b.d&&paired(other)&&other.props.type!==b.props.type)return other
+ }
+ stores(b){
+  const other=this.chestMate(b)
+  return other?b.props.type==='left'?[b,other]:[other,b]:[b]
+ }
+ pairChest(b){
+  if(!['chest','trapped_chest'].includes(b?.t)||paired(b))return
+  for(const side of [1,3]){
+   const a=this.near(b,(b.d+side)%4)
+   if(a?.t!==b.t||a.d!==b.d||paired(a))continue
+   b.props={...b.props,type:side===1?'left':'right'}
+   a.props={...a.props,type:side===1?'right':'left'}
+   b.on=a.on
+   return a
+  }
+ }
  mate(b){
   if(!door(b.t)||b.n<2)return
   const other=this.near(b,b.n===2?4:5)
   return other?.t===b.t&&other.n===5-b.n?other:null
  }
  supported(b){
+  if(paired(b))return !!this.chestMate(b)
   if(door(b.t)&&b.n>=2)return !!this.mate(b)&&(b.n===3||full(this.near(b,5)?.t))
   if(!thin(b.t))return true
   const support=this.near(b,opp(b.f))
@@ -126,6 +149,8 @@ class World{
  remove(p){
   let b=this.get(p)
   if(!b||!valid(p))return
+  const second=this.chestMate(b)
+  if(second){second.props.type='single';delete second.sharedLevel}
   if(this.mate(b))this.cells.delete(key(this.mate(b).p))
   if(b.t==='piston_head'){let root=this.near(b,opp(b.d));if(root)root.extended=false}
   if(b.extended)this.cells.delete(key(vec(p,b.d)))
@@ -142,6 +167,7 @@ class World{
   if(plate(b.t)||b.t==='detector_rail'||b.t==='trapped_chest'||hatch(b.t)&&!['iron_trapdoor','iron_door'].includes(b.t)){
    b.on=!b.on
    if(this.mate(b))this.mate(b).on=b.on
+   if(this.chestMate(b))this.chestMate(b).on=b.on
   }
   if(b.t==='daylight_detector')b.on=!b.on
   if(b.t==='cake'){if(b.n===6)this.remove(b.p);else b.n++}
@@ -222,6 +248,10 @@ class World{
   for(const a of this.base.values())a.strong=a.weak=0
   for(const b of this.cells.values()){
    b.strong=b.weak=0
+   if(paired(b)){
+    const partner=this.chestMate(b)
+    if(partner)b.sharedLevel=(b.count||partner.count)?1+Math.floor(14*(fullness(b)+fullness(partner))/3456):0
+   }
    if(b.t==='detector_rail')b.power=b.on?15:0
    if(plate(b.t))b.power=b.on?(gauge(b.t)?b.n:15):0
    if(b.t==='trapped_chest')b.power=+b.on
@@ -348,7 +378,12 @@ class World{
   }
   b.busy=this.tick+2
  }
- moveItem(a,b){
+ moveItem(from,to){
+  if(!container(from?.t)||!container(to?.t))return false
+  for(const a of this.stores(from))for(const b of this.stores(to))if(this.moveSingle(a,b))return true
+  return false
+ }
+ moveSingle(a,b){
    if(!container(a?.t)||!container(b?.t)||!a.count||b.count>=capacity(b.t))return false
    for(let i=0;i<a.slots.length;i++){
     const s=a.slots[i]
@@ -359,6 +394,7 @@ class World{
     a.slots[i]=stack(id,units(s)-1)
     b.slots[j]=stack(id,units(b.slots[j])+1)
     a.count--;b.count++;a.n=level(a);b.n=level(b)
+    this.onTransfer?.(a,b,id)
     return true
    }
    return false

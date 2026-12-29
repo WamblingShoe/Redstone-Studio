@@ -204,11 +204,11 @@ function endStroke12(){
 }
 function setup12(){
  const labels={
-  map12:['Plano','Plan'],events12:['Cambios','Changes'],trace12:['Flujo','Flow'],brush12:['Trazar','Draw'],focus12:['Enfocar','Focus'],
+  storage12:['Caudal','Throughput'],map12:['Plano','Plan'],events12:['Cambios','Changes'],trace12:['Flujo','Flow'],brush12:['Trazar','Draw'],focus12:['Enfocar','Focus'],
   safe12:['Inspeccionar','Inspect'],gallery12:['Ejemplos','Examples']
  }
  for(const [id,pair] of Object.entries(labels))$(id).textContent=tr(...pair)
- $('map12').onclick=plan12;$('events12').onclick=journal12
+ $('storage12').onclick=transport12;$('map12').onclick=plan12;$('events12').onclick=journal12
  $('trace12').title=tr('Flechas de salida, sondas y cambios del último tick','Output arrows, probes and last-tick changes')
  $('trace12').onclick=()=>{trace12=!trace12;$('trace12').classList.toggle('active',trace12);dirty=true}
  $('brush12').title=tr('Arrastra para trazar polvo o bloques. Mayús invierte el codo.','Drag to lay dust or blocks. Shift flips the corner.')
@@ -303,3 +303,38 @@ function guided12(){
  return input
 }
 let demoNames12=[]
+
+function transport12(){
+ stopLab()
+ dialog(tr('Caudal de inventarios','Inventory throughput')+'   /   Java '+world.version,'')
+ $('modal').classList.add('wide9','wide12')
+ const root=$('content'),cells=[...world.cells.values()],max=Math.min(2400,Math.floor(600000/Math.max(1,cells.length)))
+ if(!cells.some(b=>container(b.t))){
+  root.append(ui('p',tr('Añade tolvas o contenedores para medir el transporte.','Add hoppers or storage to measure transfers.')),makeButton(tr('Ver ejemplos','Browse examples'),gallery12));return
+ }
+ const list=cells.filter(b=>b.t==='lever'),duration=numeric(Math.min(400,max),1,max)
+ const lever=select9([['-',tr('Sin cambios','No changes')],...list.map(b=>[key(b.p),tr('Accionar ','Toggle ')+b.p.join(' ')])],(world.tutorial===15||world.tutorial===10||world.tutorial===8)&&list[0]?.on?key(list[0].p):'-')
+ const result=ui('div'),run=makeButton(tr('Ejecutar prueba','Run test'),()=>{
+  if(!duration.checkValidity()||!+duration.value)return
+  stopLab();result.textContent=tr('Calculando…','Running…')
+  const worker=runningLab=new Worker('runner.js?v=12')
+  worker.onerror=()=>{stopLab();result.textContent=tr('No se pudo completar la prueba','Test failed')}
+  worker.onmessage=e=>{
+   stopLab()
+   const {ticks,balanced,total,rows,routes}=e.data
+   const headings=[tr('Inventario','Storage'),tr('Inicio','Start'),'↓','↑',tr('Fin','End'),tr('Bloqueo','Locked'),tr('Espera','Stalled'),tr('Cambio neto','Net change')]
+   const report=[headings,...rows.map(r=>[label(r.t)+' · '+r.p.join(' '),r.start,r.in,r.out,r.end,r.locked,r.blocked,r.net.map((n,i)=>n?(n>0?'+':'')+n+' '+itemName(i):'').filter(Boolean).join(', ')])]
+   const detail=[['A','B',tr('Objeto','Item'),'×',tr('Primero','First'),tr('Último','Last'),tr('Objetos/h','Items/h')],...routes.map(r=>[r.a.join(' '),r.b.join(' '),itemName(r.id),r.count,r.first,r.last,Math.round(r.count*72000/ticks)])]
+   const summary=ui('div','','metrics12')
+   for(const [k,v] of [[tr('Objetos','Items'),total],[tr('Rutas','Routes'),routes.length],[tr('Tiempo','Time'),ticks/20+' s'],[tr('Balance','Balance'),balanced?'✓ OK':'⚠']]){
+    const cell=ui('div');cell.append(ui('strong',v),ui('small',k));summary.append(cell)
+   }
+   result.replaceChildren(summary,ui('p',tr('↓ Recibidos · ↑ Enviados. Bloqueo y espera se miden en ticks. La espera cuenta tolvas con objetos listas para transferir que no pudieron vaciarse.','↓ Received · ↑ Sent. Lock and stall times in ticks. Stalled hoppers had items ready but could not unload.')),table9(report.slice(0,301),i=>locate(rows[i].p)),makeButton('↓ CSV',()=>csv9(report,'storage')))
+   if(routes.length)result.append(ui('p',tr('Rutas entre celdas. La tasa extrapola el intervalo completo a 20 t/s, incluidos los periodos sin entrada.','Routes between cells. Rates extrapolate the entire test at 20 t/s, including idle periods.')),table9(detail.slice(0,301)),makeButton('↓ CSV',()=>csv9(detail,'transfers')))
+   else result.append(ui('p',tr('Sin transferencias. Comprueba las palancas, los filtros y la dirección de salida.','No moves. Check lever settings, filters and facing.')))
+  }
+  worker.postMessage({transport:true,args:[+duration.value,lever.value==='-'?null:+lever.value],version:world.version,cells:world.cells,serial:world.serial,tick:world.tick})
+ })
+ run.className='hot'
+ root.append(ui('p',tr('La prueba usa una copia del circuito. Elige si quieres cambiar una palanca al inicio.','Runs on a copy of the circuit. Optionally flip one lever at the start.')),line9(field9('Ticks · 1–'+max,duration),lever,run),result)
+}

@@ -2,6 +2,10 @@
 
 Objetivo de Ángel: construir en un mundo 3D sin capas y probar mecanismos trasladables a Minecraft Java, sin componentes inventados. Trabajo autorizado en WamblingShoe/Redstone-Studio con GitHub Pages sobre main. Rama de seguridad archive/aurora-4.1, commit 5dd03df475e6b9b76cc57c0c4cd1167e2fc4e605. No sobrescribir guardados antiguos redstone.v1 ni rs.projects.v1. No publicar recursos del juego. El perfil predeterminado ahora es Java 26.4.1 (5141). No asegurar paridad sin comprobar en el juego.
 
+## Studio 12 · integración
+
+Punto intermedio 4160498. Caudal usa un worker sobre una copia y mide flujos por inventario, ruta y objeto. Cofres dobles con dos mitades de 27, señal compartida y rutas de tolva. Clasificador triple por defecto para perfiles compatibles sin guardado. Probar con 450 ticks y palanca accionada dentro de Caudal. Salidas previstas 8, 7, 6 y 5. transfer-test.cjs verifica los 16 estados del contador y del medidor, ciclos de puerta, conservación, archivos y cofres dobles. Límites y controles en README.
+
 ## Studio 12 · primer punto de control
 
 bench.js añade galería con miniaturas 3D, plano persistente por coordenada, inspección sin activar, trazado con un solo deshacer, cambios entre ticks y vista de flujo. Ejemplos 15–18 para clasificador triple, contador, puerta y medidor. nbt.js añade Sponge v2/v3 (exporta v3), varias regiones de Litematica, propiedades y validación. Ejecutar node transfer-test.cjs además de las cuatro suites anteriores. Pendiente comprobar la publicación y los ejemplos reales en Java.

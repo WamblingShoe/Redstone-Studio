@@ -291,7 +291,7 @@ function fromSchematic(data){
   if(t==='daylight_detector'){on=a.inverted==='true';n=on?15-Number(a.power||0):Number(a.power||0)}
   if(t==='note_block')n=Number(a.note||0)
   if(hatch(t))on=a.open==='true'
-  if(chest(t)&&a.type&&a.type!=='single')throw Error('double chest')
+  if(chest(t)&&a.type&&!['single','left','right'].includes(a.type))throw Error('chest type')
   if(stairs(t)&&a.shape&&a.shape!=='straight')throw Error(t+' · straight stairs only')
   if(switcher(t)){f=a.face==='wall'?d:a.face==='ceiling'?5:4;on=a.powered==='true'}
   if(diode(t)||t==='observer')d=opp(d)

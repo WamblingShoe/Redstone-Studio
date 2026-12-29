@@ -68,7 +68,7 @@ function reviewWorld(w){
   if(b.t==='hopper'){
    const dest=w.near(b,b.d)
    if(!container(dest?.t))report('outlet')
-   else if(fullness(dest)===capacity(dest.t))report('full')
+   else if(w.stores(dest).every(s=>fullness(s)===capacity(s.t)))report('full')
    if(b.locked)report('locked')
   }
   if(diode(b.t)&&!w.near(b,opp(b.d)))report('rear')
@@ -112,4 +112,46 @@ function batch(source,a,b,action,t,from,dir,copies,gap){
  for(const c of w.cells.values())if(!w.supported(c))throw Error('support')
  w.settle()
  return {w,changed}
+}
+
+// Measure transfers on an isolated copy. A move is one item across one edge.
+function throughput12(source,ticks,release){
+ if(!Number.isInteger(ticks)||ticks<1||ticks>2400||source.cells.size*ticks>600000)throw Error('budget')
+ const w=forkWorld(source),byKey=new Map(),edges=new Map()
+ const counts=()=>items.map(()=>0)
+ const total=counts(),final=counts()
+ for(const b of w.cells.values()){
+  if(!container(b.t))continue
+  byKey.set(key(b.p),{p:b.p,t:b.t,start:b.count,in:0,out:0,locked:0,blocked:0,first:null,last:null,net:counts()})
+  for(const s of b.slots)if(s)total[itemId(s)]+=units(s)
+ }
+ if(release!==null){
+  const b=w.cells.get(release)
+  if(!b||b.t!=='lever')throw Error('lever')
+  w.use(b)
+ }
+ const start=w.tick
+ w.onTransfer=(a,b,id)=>{
+  const src=byKey.get(key(a.p)),dst=byKey.get(key(b.p)),t=w.tick-start
+  src.out++;dst.in++;src.net[id]--;dst.net[id]++
+  for(const r of [src,dst]){r.first??=t;r.last=t}
+  const k=[key(a.p),key(b.p),id].join('/'),edge=edges.get(k)||{a:a.p,b:b.p,id,count:0,first:t}
+  edge.count++;edge.last=t;edges.set(k,edge)
+ }
+ for(let t=0;t<ticks;t++){
+  w.step()
+  for(const [k,r] of byKey){
+   const b=w.cells.get(k)
+   if(b.t!=='hopper')continue
+   if(b.locked)r.locked++
+   else if(b.count&&b.ready<=w.tick)r.blocked++
+  }
+ }
+ for(const [k,r] of byKey){
+  const b=w.cells.get(k)
+  r.end=b.count
+  if(r.start+r.in-r.out!==r.end)throw Error('item count')
+  for(const s of b.slots)if(s)final[itemId(s)]+=units(s)
+ }
+ return {ticks,rows:[...byKey.values()],routes:[...edges.values()],total:total.reduce((a,b)=>a+b,0),balanced:total.every((n,i)=>n===final[i])}
 }

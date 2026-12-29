@@ -188,7 +188,7 @@ function edit(h,erase=false){
  }else{
   const b=placement(h)
   if(!b)return notice(tr('Posición ocupada, sin soporte o fuera del límite','Occupied, unsupported or out of bounds'))
-  before();world.cells.set(key(b.p),b);if(door(b.t))world.put(vec(b.p,4),b.t,b.d,4,3);selected=b.p;commit()
+  before();world.cells.set(key(b.p),b);if(chest(b.t))world.pairChest(b);if(door(b.t))world.put(vec(b.p,4),b.t,b.d,4,3);selected=b.p;commit()
  }
 }
 function scope(){
@@ -346,17 +346,18 @@ function diagnostics(){
   if(b.burn>world.tick)info.push(tr('Antorcha quemada','Burned out'))
   if(b.due)info.push('Δt '+(b.due-world.tick))
   if(b.strong||b.weak)info.push(b.strong?tr('Potencia fuerte','Strong power'):tr('Potencia débil','Weak power'))
-  if(container(t))info.push(tr('Objetos ','Items ')+b.count+' · '+Math.round(100*fullness(b)/capacity(t))+'%')
+  if(paired(b))info.push(tr('Cofre doble · ','Double chest · ')+world.stores(b).reduce((n,c)=>n+c.count,0))
+  else if(container(t))info.push(tr('Objetos ','Items ')+b.count+' · '+Math.round(100*fullness(b)/capacity(t))+'%')
   if(t==='hopper')info.push(b.locked?tr('Bloqueada','Locked'):b.ready>world.tick?'Δt '+(b.ready-world.tick):tr('Disponible','Ready'))
   if(bulb(t))info.push(tr('Luz ','Light ')+(b.on?brightness(t):0),b.on?tr('Encendida','Lit'):tr('Apagada','Unlit'),tr('Entrada ','Input ')+(b.high?15:0))
   if(t==='target')info.push(tr('Pulsa para simular una flecha','Click to simulate an arrow'))
  }
  $('detail').textContent=info.join(' · ')||(b?'minecraft:'+t:tr('Selecciona una pieza.','Select a part.'))
  $('use').hidden=!interactive(t)
- $('rotate').hidden=!orientable(t)||b.extended
+ $('rotate').hidden=!orientable(t)||b.extended||paired(b)
  $('slots').hidden=!container(t)
  $('slots').textContent=tr('Editar ranuras','Edit slots')
- const simple=container(t)&&quickStone(b)
+ const simple=container(t)&&!paired(b)&&quickStone(b)
  $('exact').hidden=!simple
  if(container(t)){
   $('exact').max=capacity(t)
@@ -381,6 +382,7 @@ function capture(cutOut){
  const inside=p=>p.every((v,i)=>v>=origin[i]&&v<origin[i]+size[i])
  const data=[]
  for(let b of world.cells.values())if(inside(b.p)){
+  if(world.chestMate(b)&&!inside(world.chestMate(b).p))return notice(tr('Incluye el cofre doble completo','Include both chest halves'))
   if(world.mate(b)&&!inside(world.mate(b).p))return notice(tr('Incluye la puerta completa','Include both door halves'))
   if((b.t==='piston_head'&&!inside(vec(b.p,opp(b.d))))||(b.extended&&!inside(vec(b.p,b.d))))return notice(tr('Incluye el pistón completo','Include the whole piston'))
   data.push({...structuredClone(b),p:add(b.p,origin,-1)})
@@ -402,6 +404,7 @@ function transform(mirror){
    for(let i=0;i<4;i++)if(original[names[i]])b.props[names[turn(i)]]=original[names[i]]
    for(const field of ['facing','orientation'])if(names.includes(original[field]))b.props[field]=names[turn(names.indexOf(original[field]))]
    if(!mirror&&['x','z'].includes(original.axis))b.props.axis=original.axis==='x'?'z':'x'
+   if(mirror&&paired(b))b.props.type=b.props.type==='left'?'right':'left'
    if(mirror&&door(b.t))b.props.hinge=original.hinge==='right'?'left':'right'
   }else if(mirror&&door(b.t))b.props={hinge:'right'}
  }
@@ -525,7 +528,7 @@ const itemName=i=>es?itemNames[i]:items[i].replaceAll('_',' ')
 $('slots').onclick=()=>{
  const b=cur()
  if(!container(b?.t))return
- const draft=b.slots.slice()
+ const halves=world.stores(b),draft=halves.flatMap(c=>c.slots)
  let at=0
  dialog(label(b.t)+' · '+b.p.join(', '),'<div id="rack"></div><p id="stat"></p><div id="fields"><select id="kind" aria-label="Item"></select><input id="qty" aria-label="Count" type="number" min="1" max="64"><button id="empty">'+tr('Vaciar','Clear')+'</button></div><div class="row"><button id="filter">'+tr('Filtro 41 + 4','Filter 41 + 4')+'</button><button class="hot" id="apply">'+tr('Aplicar','Apply')+'</button></div>')
  const kind=$('kind'),qty=$('qty')
@@ -544,7 +547,7 @@ $('slots').onclick=()=>{
    return a
   }))
   const count=draft.reduce((sum,s)=>sum+units(s),0)
-  $('stat').textContent=tr('Ranura ','Slot ')+(at+1)+' · '+count+' · '+Math.round(100*fullness({slots:draft})/capacity(b.t))+'%'+tr(' objetos · Señal ',' items · Signal ')+level({t:b.t,count,slots:draft})+' / 15'
+  $('stat').textContent=tr('Ranura ','Slot ')+(at+1)+' · '+count+' · '+Math.round(100*fullness({slots:draft})/(draft.length*64))+'%'+tr(' objetos · Señal ',' items · Signal ')+level({t:b.t,count,slots:draft})+' / 15'
   $('filter').hidden=b.t!=='hopper'||!draft[at]||limitOf(itemId(draft[at]))!==64
  }
  function sync(){
@@ -558,7 +561,7 @@ $('slots').onclick=()=>{
   const id=itemId(draft[at]);if(id<0||limitOf(id)!==64||b.t!=='hopper')return
   draft.fill(stack(id===6?12:6,1));draft[0]=stack(id,41);at=0;sync()
  }
- $('apply').onclick=()=>{if(cur()!==b)return;before();inventory(b,draft);$('modal').close();commit()}
+ $('apply').onclick=()=>{if(cur()!==b)return;before();halves.forEach((c,i)=>inventory(c,draft.slice(i*c.slots.length,(i+1)*c.slots.length)));$('modal').close();commit()}
  sync()
 }
 $('exact').onchange=$('amount').onchange=e=>{
@@ -675,7 +678,7 @@ window.onkeydown=e=>{
  if(/^[0-9]$/.test(k))choose(['use','redstone_wire','lever','redstone_lamp','repeater','redstone_torch','stone_button','stone','comparator','observer'][+k])
 }
 function init(){
- let w,id=0,msg=''
+ let w,id=15,msg=''
  try{
   const demoKey=new URLSearchParams(location.search).get('build')
   if(location.hash.startsWith('#java=')){
@@ -690,6 +693,7 @@ function init(){
  }catch{msg=tr('Diseño no compatible','Unsupported design')}
  const requested=new URLSearchParams(location.search).get('java')
  const version=releases.has(requested)?requested:preferred()
+ if(!w&&id===15&&!location.search.includes('build=')&&!canSample(id,version))id=0
  if(!w&&!canSample(id,version)){id=6;msg=tr('Ejemplo incompatible · mundo vacío','Incompatible example · empty world')}
  resize();loadWorld(w||sample(id,version),id);language();scene()
  if(msg)notice(msg)
